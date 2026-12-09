@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-labelledby="title">
+  <title id="title">HerreraTV</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#181818"/>
+      <stop offset="1" stop-color="#050505"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.22" cy="0.55" r="0.45">
+      <stop offset="0" stop-color="#e50914" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#e50914" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="anvil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff2a35"/>
+      <stop offset="1" stop-color="#b00610"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="28" fill="url(#glow)"/>
+
+  <!-- logo mark -->
+  <g transform="translate(120 72) scale(0.5)">
+    <g stroke="#ff9a3c" stroke-width="12" stroke-linecap="round">
+      <line x1="256" y1="70" x2="256" y2="110"/>
+      <line x1="190" y1="90" x2="208" y2="122"/>
+      <line x1="322" y1="90" x2="304" y2="122"/>
+    </g>
+    <path fill="url(#anvil)" d="M52 176 Q120 150 170 150 L452 150 L452 226 Q404 230 384 262 L368 318 L400 330 L400 384 L160 384 L160 330 L192 318 L176 262 Q160 236 132 230 Q86 222 52 176 Z"/>
+    <path fill="#ffffff" d="M286 164 L286 214 L330 189 Z"/>
+    <rect x="160" y="384" width="240" height="18" rx="6" fill="#7a040b"/>
+  </g>
+
+  <!-- wordmark -->
+  <text x="420" y="215" font-family="'Bebas Neue', 'Arial Black', 'Helvetica Neue', Arial, sans-serif"
+        font-size="120" font-weight="900" textLength="740" lengthAdjust="spacingAndGlyphs" fill="#ffffff">HERRERA<tspan fill="#e50914">TV</tspan></text>
+  <text x="424" y="275" font-family="'Helvetica Neue', Arial, sans-serif" font-size="30"
+        fill="#b3b3b3" letter-spacing="1">Your lists. Your TV. The best picture.</text>
+</svg>

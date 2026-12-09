@@ -1,0 +1,37 @@
+name: ✨ Feature request
+description: Suggest an idea or improvement.
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [feature tracker](https://github.com/HERRERA99/HerreraTV/blob/main/docs/FEATURES.md)
+        first: your idea may already be planned. Puedes escribir en español o en inglés.
+  - type: input
+    id: feature-id
+    attributes:
+      label: Related feature ID (if any)
+      placeholder: e.g. EPG-03
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what is missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this myself.

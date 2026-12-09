@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">HerreraTV logo</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f1f1f"/>
+      <stop offset="1" stop-color="#0b0b0b"/>
+    </linearGradient>
+    <linearGradient id="anvil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff2a35"/>
+      <stop offset="1" stop-color="#b00610"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- sparks -->
+  <g stroke="#ff9a3c" stroke-width="12" stroke-linecap="round">
+    <line x1="256" y1="70" x2="256" y2="110"/>
+    <line x1="190" y1="90" x2="208" y2="122"/>
+    <line x1="322" y1="90" x2="304" y2="122"/>
+  </g>
+  <!-- anvil -->
+  <path fill="url(#anvil)" d="M52 176 Q120 150 170 150 L452 150 L452 226 Q404 230 384 262 L368 318 L400 330 L400 384 L160 384 L160 330 L192 318 L176 262 Q160 236 132 230 Q86 222 52 176 Z"/>
+  <!-- play button on the anvil face -->
+  <path fill="#ffffff" d="M286 164 L286 214 L330 189 Z"/>
+  <!-- base highlight -->
+  <rect x="160" y="384" width="240" height="18" rx="6" fill="#7a040b"/>
+</svg>

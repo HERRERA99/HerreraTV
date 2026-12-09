@@ -1,0 +1,7 @@
+# Configuration for https://github.com/crate-ci/typos
+[files]
+extend-exclude = ["LICENSE", "*.es.md", "**/locales/es/**"]
+
+[default.extend-words]
+# Project-specific terms
+htv = "htv"
