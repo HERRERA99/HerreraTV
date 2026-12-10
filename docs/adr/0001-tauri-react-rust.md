@@ -1,6 +1,6 @@
 # ADR-0001: Tauri 2 + React + Rust workspace
 
-- **Status:** Accepted
+- **Status:** Accepted — platform scope amended by [ADR-0006](0006-windows-only.md) (Windows only)
 - **Date:** 2026-12-09
 
 ## Context

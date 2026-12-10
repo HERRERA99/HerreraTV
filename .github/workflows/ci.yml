@@ -17,12 +17,8 @@ env:
 
 jobs:
   rust:
-    name: Rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+    name: Rust (Windows)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -38,13 +34,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: hashFiles('Cargo.toml') != ''
 
-      - name: Install Linux system dependencies (Tauri, libmpv)
-        if: runner.os == 'Linux' && hashFiles('Cargo.toml') != ''
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
-            librsvg2-dev patchelf libmpv-dev
-
       - name: Format
         if: hashFiles('Cargo.toml') != ''
         run: cargo fmt --all --check
@@ -56,6 +45,30 @@ jobs:
       - name: Test
         if: hashFiles('Cargo.toml') != ''
         run: cargo test --workspace
+
+  portable:
+    # The portable crates must stay free of Windows-only code (ADR-0006), so they can be
+    # reused by headless mode and future clients.
+    name: Portable crates (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip until the Cargo workspace exists
+        if: hashFiles('Cargo.toml') == ''
+        run: echo "No Cargo.toml yet, skipping portable crate checks."
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: hashFiles('Cargo.toml') != ''
+
+      - uses: Swatinem/rust-cache@v2
+        if: hashFiles('Cargo.toml') != ''
+
+      - name: Test portable crates
+        if: hashFiles('Cargo.toml') != ''
+        run: >-
+          cargo test
+          -p htv-core -p htv-api -p htv-hub -p htv-server -p htv-cast
 
   web:
     name: Web (lint, typecheck, test)

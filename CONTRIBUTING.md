@@ -16,12 +16,17 @@ written in English.
 1. Check the [feature tracker](docs/FEATURES.md) and open issues.
 2. For anything bigger than a small fix, **open an issue first** and reference the feature ID
    (e.g. `SRC-06`) so we can agree on the approach.
-3. Significant technical decisions need an [ADR](docs/adr/).
+3. Every feature needs a **feature card** in [docs/features/](docs/features/) (from
+   [the template](docs/features/_TEMPLATE.md)) before implementation starts. It defines the
+   behaviour, the API, the error states, the acceptance criteria and the resource impact.
+4. Significant technical decisions need an [ADR](docs/adr/).
 
 ## Development setup
 
-Requirements: Rust stable, Node.js 22+, pnpm, the
-[Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/), libmpv and ffmpeg.
+HerreraTV targets **Windows only** ([ADR-0006](docs/adr/0006-windows-only.md)).
+Requirements: Windows 11 (Windows 10 22H2 best effort), Rust stable (MSVC), Node.js 22+,
+pnpm, the [Tauri 2 prerequisites for Windows](https://v2.tauri.app/start/prerequisites/),
+libmpv and ffmpeg.
 Detailed setup instructions will be added with the workspace skeleton.
 
 ## Workflow
@@ -37,7 +42,8 @@ Detailed setup instructions will be added with the workspace skeleton.
    ```
 
    Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`.
-   Scopes: `core`, `player`, `server`, `cast`, `plugins`, `ui`, `remote`, `app`, `deps`.
+   Scopes: `core`, `api`, `hub`, `player`, `server`, `cast`, `telegram`, `ui`, `remote`,
+   `app`, `deps`.
 3. Run the checks locally (all must pass):
 
    ```sh
@@ -52,12 +58,20 @@ Detailed setup instructions will be added with the workspace skeleton.
 
 ## Code guidelines
 
-- **Rust:** `htv-core` stays free of UI, Tauri, libmpv and server dependencies. No
-  `unwrap()`/`expect()` outside tests; use typed errors (`thiserror`). Public items are
-  documented.
+- **Rust:** `htv-core` stays free of UI, Tauri, libmpv and server dependencies.
+  - Windows-only code lives only in `htv-player` and the Tauri app shell. The portable
+    crates (`htv-core`, `htv-api`, `htv-hub`, `htv-server`, `htv-cast`, `htv-telegram`)
+    must build on Linux.
+  - Clients never call the core directly: every action goes through `htv-api`.
+  - No `unwrap()`/`expect()` outside tests; use typed errors (`thiserror`).
+  - Public items are documented.
 - **TypeScript:** strict mode, functional components, no `any`. Every user-facing string
   goes through i18n, with Spanish and English translations.
-- **UI:** every screen must be usable with keyboard (and gamepad once UX-02 lands).
+- **UI:** every screen must be usable with keyboard (and gamepad once UX-02 lands). Animate
+  only `transform` and `opacity`, virtualize long lists, and stop timers and animations
+  while the UI is hidden.
+- **Resources:** a feature is done only if it stays within the budgets in
+  [SPECIFICATION.md §8.1](docs/SPECIFICATION.md#81-resource-budgets).
 - **Tests:** new logic comes with tests; parser changes come with fixtures.
 - **License headers:** new source files may start with
   `// SPDX-License-Identifier: GPL-3.0-or-later`.
