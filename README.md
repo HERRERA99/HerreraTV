@@ -73,13 +73,17 @@ Architecture and decisions: [specification §4](docs/SPECIFICATION.md#4-architec
 
 ## 🛠️ Building from source
 
-> Build instructions will land with the workspace skeleton (Phase 0). Requirements:
+On Windows 11 (Windows 10 22H2 best effort), from the repository root:
 
-- [Rust](https://rustup.rs) (stable)
-- [Node.js](https://nodejs.org) 22+ and [pnpm](https://pnpm.io)
-- Windows 11 (Windows 10 22H2 best effort)
-- [Tauri 2 prerequisites for Windows](https://v2.tauri.app/start/prerequisites/) (MSVC build tools, WebView2)
-- libmpv and ffmpeg (bundling instructions will follow)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # installs or checks every prerequisite
+pnpm dev                                                      # runs the app with hot reload
+pnpm build                                                    # builds the Windows installer
+```
+
+The setup script handles Rust, Node.js, pnpm, the Visual Studio C++ build tools check and
+WebView2. Full details, every command and the branch workflow are in the
+[contributing guide](CONTRIBUTING.md#development-setup).
 
 ## 🤝 Contributing
 

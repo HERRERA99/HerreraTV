@@ -1,7 +1,19 @@
 # Configuration for https://github.com/crate-ci/typos
 [files]
-extend-exclude = ["LICENSE", "*.es.md", "**/locales/es/**"]
+extend-exclude = [
+  "LICENSE",
+  "*.es.md",
+  "**/locales/es/**",
+  "Cargo.lock",
+  "pnpm-lock.yaml",
+  "apps/desktop/src-tauri/icons/**",
+  "apps/desktop/src-tauri/gen/**",
+]
 
 [default.extend-words]
 # Project-specific terms
 htv = "htv"
+
+[default.extend-identifiers]
+# UPnP (Universal Plug and Play)
+UPnP = "UPnP"

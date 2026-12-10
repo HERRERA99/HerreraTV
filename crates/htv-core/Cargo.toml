@@ -1,0 +1,13 @@
+[package]
+name = "htv-core"
+description = "Domain model and local storage for HerreraTV: sources, playlist parsers, library, EPG and search."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

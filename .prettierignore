@@ -1,0 +1,12 @@
+# Hand-formatted documentation (tables are aligned for reading in raw form)
+*.md
+LICENSE
+
+# Generated or third-party
+pnpm-lock.yaml
+Cargo.lock
+**/target/
+**/dist/
+**/coverage/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/icons/

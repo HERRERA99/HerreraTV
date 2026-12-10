@@ -23,16 +23,78 @@ written in English.
 
 ## Development setup
 
-HerreraTV targets **Windows only** ([ADR-0006](docs/adr/0006-windows-only.md)).
-Requirements: Windows 11 (Windows 10 22H2 best effort), Rust stable (MSVC), Node.js 22+,
-pnpm, the [Tauri 2 prerequisites for Windows](https://v2.tauri.app/start/prerequisites/),
-libmpv and ffmpeg.
-Detailed setup instructions will be added with the workspace skeleton.
+HerreraTV targets **Windows only** ([ADR-0006](docs/adr/0006-windows-only.md)): Windows 11,
+or Windows 10 22H2 as best effort.
+
+### 1. Install everything
+
+Clone the repository and run the setup script from its root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+The script is safe to run again at any time. It checks or installs:
+
+- **With winget, if missing:** Git, Rust (rustup) and Node.js LTS.
+- **Checked only:** the Visual Studio C++ build tools ("Desktop development with C++"
+  workload) and the WebView2 runtime. If one is missing, the script prints where to get it.
+- **The pinned Rust toolchain** from `rust-toolchain.toml`.
+- **pnpm**, at the version pinned in `package.json`.
+- **cargo-deny and typos.** Skip them with `-SkipCargoTools`.
+- **JavaScript dependencies and git hooks** (`pnpm install`).
+
+libmpv and ffmpeg are not needed yet; they arrive with the Phase 0 spike.
+
+### 2. Everyday commands
+
+All commands run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Starts the desktop app with hot reload (Vite + `tauri dev`). |
+| `pnpm build` | Builds the Windows installer (`target/release/bundle/nsis/`). |
+| `pnpm check` | Runs everything CI runs, except cargo-deny and the spell check. |
+| `pnpm test` / `pnpm rust:test` | JavaScript tests (Vitest) / Rust tests. |
+| `pnpm lint` / `pnpm rust:lint` | ESLint / Clippy (warnings are errors). |
+| `pnpm format` / `cargo fmt --all` | Formats JavaScript, JSON, YAML and CSS / Rust. |
+| `pnpm typecheck` | TypeScript in every package. |
+| `pnpm rust:deny` | Licenses, security advisories and dependency sources (cargo-deny). |
+| `pnpm spell` | Spell check (typos). |
+
+### 3. Repository layout
+
+| Path | Contents |
+|---|---|
+| `crates/htv-*` | Rust crates (see [SPECIFICATION.md §4.2](docs/SPECIFICATION.md#42-repository-layout-target)). |
+| `apps/desktop` | Desktop UI (React + Vite). `apps/desktop/src-tauri` is the Tauri shell. |
+| `web/remote` | Phone web remote (React + Vite). |
+| `scripts/` | Developer scripts (setup). |
+| `docs/` | Specification, feature tracker, feature cards and ADRs. |
+
+### 4. Git hooks
+
+`pnpm install` enables two git hooks:
+
+- **pre-commit:** formats and lints the staged files (Prettier, ESLint, rustfmt).
+- **commit-msg:** checks that the message follows Conventional Commits (commitlint).
 
 ## Workflow
 
-1. Fork and create a branch from `main`:
-   `feat/src-06-extvlcopt`, `fix/player-crash-on-seek`, `docs/epg-guide`…
+`main` is protected: nobody pushes to it directly, not even maintainers. Every change goes
+through a pull request that passes CI.
+
+1. Create a branch from an up-to-date `main` (contributors without write access work on a
+   fork). The prefix matches the kind of change:
+
+   | Prefix | Use | Example |
+   |---|---|---|
+   | `feature/` | New feature (include its ID) | `feature/src-06-extvlcopt` |
+   | `fix/` | Bug fix | `fix/player-crash-on-seek` |
+   | `docs/` | Documentation only | `docs/epg-guide` |
+   | `chore/` | Build, CI, dependencies, tooling | `chore/bump-tauri` |
+   | `refactor/` | Code changes with no behaviour change | `refactor/hub-queues` |
+
 2. Make focused commits following [Conventional Commits](https://www.conventionalcommits.org):
 
    ```
@@ -41,20 +103,20 @@ Detailed setup instructions will be added with the workspace skeleton.
    docs: explain DLNA renderer profiles
    ```
 
-   Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`.
-   Scopes: `core`, `api`, `hub`, `player`, `server`, `cast`, `telegram`, `ui`, `remote`,
-   `app`, `deps`.
-3. Run the checks locally (all must pass):
+   Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`,
+   `revert`. Scopes: `core`, `api`, `hub`, `player`, `server`, `cast`, `telegram`, `ui`,
+   `remote`, `app`, `deps`.
+3. Run `pnpm check` before pushing. CI runs the same checks, plus cargo-deny, the spell
+   check, a Linux build of the portable crates and the Windows installer build.
+4. Open a pull request using the template. The **PR title** must also follow Conventional
+   Commits: PRs are **squash-merged**, and the title becomes the commit on `main`.
+5. The PR can be merged when:
+   - the **CI success** check is green;
+   - the branch is up to date with `main`;
+   - every review conversation is resolved.
 
-   ```sh
-   cargo fmt --all --check
-   cargo clippy --workspace --all-targets -- -D warnings
-   cargo test --workspace
-   pnpm lint && pnpm typecheck && pnpm test
-   ```
-
-4. Open a pull request using the template. Tick the feature in
-   [FEATURES.md](docs/FEATURES.md) if your PR completes it.
+   The branch is deleted automatically after the merge.
+6. Tick the feature in [FEATURES.md](docs/FEATURES.md) in the PR that completes it.
 
 ## Code guidelines
 
@@ -65,7 +127,8 @@ Detailed setup instructions will be added with the workspace skeleton.
   - Clients never call the core directly: every action goes through `htv-api`.
   - No `unwrap()`/`expect()` outside tests; use typed errors (`thiserror`).
   - Public items are documented.
-- **TypeScript:** strict mode, functional components, no `any`. Every user-facing string
+- **TypeScript:** strict mode (with `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes`), functional components, no `any`. Every user-facing string
   goes through i18n, with Spanish and English translations.
 - **UI:** every screen must be usable with keyboard (and gamepad once UX-02 lands). Animate
   only `transform` and `opacity`, virtualize long lists, and stop timers and animations

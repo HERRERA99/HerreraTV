@@ -23,7 +23,7 @@ Source of truth for what is done. Feature IDs and descriptions are defined in
 
 | Phase | Version | Goal | Done |
 |---|---|---|---|
-| 0 | — | Foundations | 1 / 6 |
+| 0 | — | Foundations | 3 / 6 |
 | 1 | v0.1 | Usable base on PC (MVP) | 0 / 28 |
 | 2 | v0.2 | TV, stable | 0 / 12 |
 | 3 | v0.3 | Phone remote | 0 / 6 |
@@ -40,8 +40,8 @@ Source of truth for what is done. Feature IDs and descriptions are defined in
 ## Phase 0 — Foundations
 
 - [x] Repository setup: license, docs, templates, community files
-- [ ] Cargo + pnpm workspace skeleton (`crates/*`, `apps/desktop`)
-- [ ] CI: fmt, clippy, tests, lint, typecheck on Windows; portable crates checked on Linux
+- [x] Cargo + pnpm workspace skeleton (`crates/*`, `apps/desktop`, `web/remote`)
+- [x] CI: fmt, clippy, tests, lint, typecheck on Windows; portable crates checked on Linux
 - [ ] **Spike A:** libmpv in a native window behind a transparent Tauri (WebView2) window
 - [ ] **Spike B:** libmpv render API (D3D11) composited under the webview; pick one and
       record it in an ADR

@@ -1,0 +1,16 @@
+[package]
+name = "htv-server"
+description = "Local HTTP server of HerreraTV: the `/api/v1` API, stream hub outputs and the DLNA media server.."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+htv-api = { workspace = true }
+
+[lints]
+workspace = true

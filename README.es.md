@@ -70,6 +70,20 @@ Todo el alcance está en la [especificación](docs/SPECIFICATION.md) (en inglés
 
 Rust · Tauri 2 · React + TypeScript · libmpv · ffmpeg · SQLite · axum · DLNA/UPnP
 
+## 🛠️ Compilar desde el código
+
+En Windows 11 (Windows 10 22H2 sin soporte garantizado), desde la raíz del repositorio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # instala o comprueba los requisitos
+pnpm dev                                                      # arranca la app con recarga en caliente
+pnpm build                                                    # genera el instalador de Windows
+```
+
+El script se encarga de Rust, Node.js, pnpm, las herramientas de C++ de Visual Studio y
+WebView2. Todos los comandos y el flujo de ramas están en la
+[guía de contribución](CONTRIBUTING.md#development-setup) (en inglés).
+
 ## 🤝 Contribuir
 
 ¡Las contribuciones son bienvenidas! Lee antes la [guía de contribución](CONTRIBUTING.md)

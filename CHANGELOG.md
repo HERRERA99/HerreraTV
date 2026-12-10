@@ -17,6 +17,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ADR-0009 (remote access through a VPN, Telegram as a launcher).
 - Feature card template and the first cards (PLY-19, HUB-01).
 
+- Development foundations:
+  - Cargo workspace with the `htv-core`, `htv-api`, `htv-hub`, `htv-player`, `htv-server`
+    and `htv-cast` crates, and the Tauri 2 desktop shell;
+  - pnpm workspace with the desktop UI and the phone web remote (React 19, Vite, Vitest);
+  - pinned Rust toolchain, rustfmt, Clippy lints, cargo-deny, ESLint, Prettier, strict
+    TypeScript, typos;
+  - git hooks (lint-staged, commitlint) and a Windows setup script (`scripts/setup.ps1`).
+- CI covers:
+  - Windows Rust checks;
+  - a Linux build of the portable crates;
+  - cargo-deny, web checks and the spell check;
+  - a Windows installer build;
+  - a single `CI success` gate for branch protection.
+
 ### Changed
 
 - Specification v2:

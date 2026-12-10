@@ -22,7 +22,7 @@
 ## Checklist
 
 - [ ] Commits follow [Conventional Commits](https://www.conventionalcommits.org)
-- [ ] `cargo fmt`, `clippy`, tests, lint and typecheck pass locally
+- [ ] `pnpm check` passes locally
 - [ ] New user-facing strings are translated (es, en)
 - [ ] Works with keyboard navigation
 - [ ] Feature card's acceptance criteria met (link the card)
