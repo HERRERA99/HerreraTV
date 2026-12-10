@@ -1,0 +1,7 @@
+# Pinned so every contributor and CI build with the same compiler.
+# To upgrade: change the version, run `pnpm check`, and open a `build:` PR.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+targets = ["x86_64-pc-windows-msvc"]
+profile = "minimal"

@@ -4,15 +4,15 @@
 
 <p align="center">
   <strong>Your lists, your TV, the best picture.</strong><br>
-  An open-source, Netflix-style IPTV player for Windows, macOS and Linux that can send any
-  stream to your Smart TV over DLNA.
+  An open-source, Netflix-style IPTV player for Windows that gives the best picture with the
+  lowest resource use, and can send any stream to your Smart TV over DLNA.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
   <a href="https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-orange">
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey">
+  <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-lightgrey">
 </p>
 
 <p align="center">
@@ -27,18 +27,21 @@
 
 ## ✨ Highlights
 
-- 📺 **Netflix-style interface**: hero banner, horizontal rows, live previews, profiles.
+- 📺 **Netflix-style interface**: hero banner, horizontal rows, live previews.
 - 🎞️ **Best possible picture**: playback powered by [libmpv](https://mpv.io) with hardware
-  decoding and high-quality scaling. Virtually every format plays: HLS, MPEG-TS, DASH, RTMP,
-  RTSP and more.
+  decoding, HDR and high-quality scaling. Virtually every format plays: HLS, MPEG-TS, DASH,
+  RTMP, RTSP and more.
+- 🪶 **Light by default**: playback profiles (Efficiency, Balanced, Max quality), an idle UI
+  while you watch, and a tray mode with no UI running at all.
 - 📡 **Send to your TV over DLNA**, with no app needed on the TV. Works with closed platforms
-  such as VIDAA, Tizen or webOS. Your TV can also browse HerreraTV as a media server.
+  such as VIDAA, Tizen or webOS. A stream hub keeps TV playback running when the provider
+  drops, and your TV can also browse HerreraTV as a media server.
 - 🗂️ **Your sources, your rules**: M3U/M3U8 by URL, file or hand-made entries, plus optional
   Xtream Codes. A local copy is always kept, so nothing breaks if a list disappears.
 - 🗓️ **EPG guide**, reminders, recording and timeshift.
 - 🎬 **Movies & series** with optional TMDB artwork.
-- 👨‍👩‍👧 **Profiles** with optional PIN and a kids mode.
-- 📱 **Phone as a remote**, or watch on your phone at home.
+- 📱 **Phone as a remote**, or watch on your phone at home. Later: a home server and a
+  Telegram bot to watch away from home over a VPN.
 - ⌨️🎮 Fully usable with **keyboard or gamepad**.
 - 🔒 **Private by design**: no accounts, no telemetry, everything stays on your machine.
 
@@ -48,16 +51,16 @@ See the full scope in the [specification](docs/SPECIFICATION.md).
 
 | Version | Milestone |
 |---|---|
-| v0.1 | **Usable base**: sources, library, search, favorites, libmpv player |
-| v0.2 | Send to TV & DLNA media server |
-| v0.3 | EPG guide & reminders |
-| v0.4 | Profiles, PIN, kids mode, gamepad |
-| v0.5 | Movies & series, Xtream Codes, TMDB |
-| v0.6 | Recording & timeshift |
-| v0.7 | PiP, multiview, failover, per-channel settings |
-| v0.8 | Mobile remote & mobile playback |
-| v0.9 | Smart rows, health checks, polish |
-| v1.0 | Plugins & stable release |
+| v0.1 | **Usable base on PC**: sources, library, search, favorites, libmpv player, playback profiles |
+| v0.2 | Stable TV: stream hub, send to TV, DLNA media server, tray mode |
+| v0.3 | Phone remote (local API, pairing, web remote, watch on phone at home) |
+| v0.4 | EPG guide & reminders |
+| v0.5 | Recording & timeshift |
+| v0.6 | Player+: PiP, multiview, failover, HDR, refresh-rate switching |
+| v0.7 | Movies & series, Xtream Codes, TMDB |
+| v0.8 | Smart rows, health checks, polish |
+| v1.0 | Complete & stable PC app |
+| v1.1 | Home server, remote access over VPN, Telegram bot |
 
 Detailed status: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -70,12 +73,17 @@ Architecture and decisions: [specification §4](docs/SPECIFICATION.md#4-architec
 
 ## 🛠️ Building from source
 
-> Build instructions will land with the workspace skeleton (Phase 0). Requirements:
+On Windows 11 (Windows 10 22H2 best effort), from the repository root:
 
-- [Rust](https://rustup.rs) (stable)
-- [Node.js](https://nodejs.org) 22+ and [pnpm](https://pnpm.io)
-- [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS
-- libmpv and ffmpeg (bundling instructions will follow)
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # installs or checks every prerequisite
+pnpm dev                                                      # runs the app with hot reload
+pnpm build                                                    # builds the Windows installer
+```
+
+The setup script handles Rust, Node.js, pnpm, the Visual Studio C++ build tools check and
+WebView2. Full details, every command and the branch workflow are in the
+[contributing guide](CONTRIBUTING.md#development-setup).
 
 ## 🤝 Contributing
 

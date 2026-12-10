@@ -1,0 +1,20 @@
+[package]
+name = "htv-api"
+description = "Application layer of HerreraTV: the commands, queries and events every client uses (desktop UI, phone remote, Telegram bot)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+htv-core = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

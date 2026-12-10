@@ -1,6 +1,6 @@
 # ADR-0002: libmpv for desktop playback
 
-- **Status:** Accepted (pending Phase 0 spike results)
+- **Status:** Accepted (pending Phase 0 spike results) — platform scope amended by [ADR-0006](0006-windows-only.md): the spike and fallback now target Windows/WebView2 only
 - **Date:** 2026-12-09
 
 ## Context
