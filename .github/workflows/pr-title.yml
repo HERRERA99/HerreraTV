@@ -1,7 +1,10 @@
 name: PR title
 
+# PRs are squash-merged and the title becomes the commit on main, so it must follow
+# Conventional Commits. `pull_request` (not `pull_request_target`) is enough: the check
+# only reads the event payload and needs no write access or secrets.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
