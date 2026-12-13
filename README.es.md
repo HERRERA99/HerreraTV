@@ -8,17 +8,49 @@ Reproductor de código abierto para **televisión en directo, películas y serie
 Cada dispositivo se conectará directamente a tu proveedor. Sin cuenta de HerreraTV,
 publicidad ni telemetría. Tendrás que aportar tus propias fuentes autorizadas.
 
-**Estado actual · 0.0.0**. Conecta una cuenta Xtream Codes o una lista M3U (URL o archivo), explora canales, películas y series, y reprodúcelos con libmpv. Guarda favoritos, historial y progreso en tu equipo. La guía EPG sigue pendiente y aún no hay una versión publicada.
+**Estado actual · 0.2.0**. Conecta una cuenta Xtream Codes o una lista M3U (URL o archivo), explora canales, películas y series, y reprodúcelos con libmpv. Los favoritos, el historial, el progreso y las recomendaciones se quedan en tu equipo. Aún no hay una versión publicada.
 
 ![Inicio de HerreraTV en Windows](assets/desktop.jpg)
 
-Antes de la primera ejecución, descarga el reproductor con `./scripts/prepare-player.ps1`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
+El instalador local generado con `pnpm build` ya incluye libmpv. Si vas a ejecutar el proyecto desde el código fuente, prepara el reproductor con `./scripts/prepare-player.ps1`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
 
-## Qué vamos a construir
+## Primer uso
 
-- **Directo** con Xtream Codes, URL M3U o archivo local, categorías, cambio de canal y guía.
-- **Películas y series** con fichas, temporadas, episodios, pistas de audio y subtítulos.
-- **Biblioteca local** con favoritos, búsqueda, historial y progreso al reanudar.
+1. En **Xtream Codes**, elige un nombre local e introduce el servidor con protocolo y puerto, el usuario y la contraseña de tu proveedor. Si tienes un enlace completo de lista, selecciona **URL M3U**. También puedes abrir un archivo M3U o M3U8 con canales HTTP o HTTPS.
+2. Pulsa **Conectar y guardar**. En **En directo**, elige una categoría, busca un canal y pulsa Intro. Para cambiar de cuenta o actualizar el catálogo, abre **Ajustes**. Al iniciar, la fuente activa se actualiza si han pasado 24 horas desde la última importación.
+3. En **Películas** y **Series**, filtra por género, idioma, año, nota, calidad o estado y elige el orden. Pulsa una portada para abrir su ficha.
+4. En una serie, elige la temporada y pulsa un episodio. Al salir del reproductor vuelves a la ficha. Pulsa **Volver**, Esc o Alt + ← para recuperar la búsqueda y la posición en el catálogo.
+
+## Qué puedes hacer
+
+- **[Canales](assets/channels.jpg).** Cada canal aparece una sola vez aunque la lista lo repita en varias calidades. Verás su país, el programa que se emite ahora, cuánto le queda y el siguiente. La guía se actualiza sola cada seis horas si tu proveedor la ofrece.
+- **Cambio automático de fuente.** Si una fuente se corta, se para o está a punto de quedarse sin datos, la reproducción sigue con otra. Pulsa S para elegirla tú o para desactivar el cambio.
+- **Estado de la emisión.** Pulsa I para ver la velocidad de descarga, la reserva, el bitrate, las imágenes perdidas, los códecs y los cortes. El icono de cobertura resume el estado.
+- **Fichas de [película](assets/movie.jpg) y [serie](assets/series.jpg).** Reúnen valoración, reparto, imágenes, datos técnicos, otras versiones, títulos parecidos y enlaces al tráiler, IMDb y TMDB. Pulsa un nombre para buscar más títulos suyos.
+- **Idiomas con bandera.** Salen de los datos del proveedor o del nombre del título. **Comprobar idiomas** abre el archivo un momento y lee sus pistas reales de audio y subtítulos.
+- **Recomendaciones.** Se calculan en tu equipo a partir de lo que ves y guardas. No se envía nada.
+- **Historial.** Borra un título, un tipo de contenido o todo. También puedes quitar un título de Continuar viendo o marcarlo como visto.
+
+Las capturas usan el proveedor de prueba.
+
+![Reproductor con el estado de la emisión y las fuentes del canal](assets/player.jpg)
+
+| Tecla | Acción |
+|---|---|
+| Espacio o K | Pausar o continuar |
+| ← / → | Cambiar de canal o saltar diez segundos |
+| ↑ / ↓ o rueda del ratón | Ajustar volumen |
+| M | Silenciar o recuperar sonido |
+| F o doble clic | Alternar pantalla completa |
+| C | Audio y subtítulos |
+| I | Estado de la emisión |
+| S | Fuentes del canal |
+| G | Programación del canal |
+| N | Siguiente episodio o canal |
+| Retroceso | Volver al canal anterior |
+| Esc | Cerrar el panel, salir de pantalla completa o volver |
+
+También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. La 0.2.0 la convierte a un formato que las versiones anteriores no pueden abrir.
 
 Después de estabilizar escritorio, abordaremos Google TV y después Android móvil.
 La TV podrá configurarse desde el navegador del móvil o PC mediante un QR temporal,
@@ -38,5 +70,7 @@ pnpm dev
 Si ya tienes el entorno preparado, instala las dependencias con `pnpm install --frozen-lockfile`.
 Usa `pnpm check` para las comprobaciones locales, `pnpm build:web` para la interfaz
 y `pnpm build` para el instalador de Windows.
+
+Las banderas son de [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) (MIT).
 
 [Especificación](docs/SPECIFICATION.md) · [Diseño](docs/DESIGN.md) · [Arquitectura](docs/adr/README.md) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [GPL-3.0-or-later](LICENSE)

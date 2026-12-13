@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { preferences } from './preferences';
 
 export type SourceKind = 'xtream' | 'url' | 'file';
 export interface Source {
@@ -16,10 +17,24 @@ export interface Account {
   live: number;
   movie: number;
   series: number;
+  /** Last import of the programme guide in Unix seconds, or zero. */
+  guided: number;
+}
+export interface Subscription {
+  status: string | null;
+  expires: number | null;
+  connections: number | null;
+  active: number | null;
+  trial: boolean;
 }
 export type MediaKind = 'live' | 'movie' | 'series' | 'episode';
 export type Filter = Exclude<MediaKind, 'episode'> | 'favorites' | 'recent' | '';
+export type Metadata = Record<string, string | undefined>;
 export interface Entry {
+  metadata?: Metadata;
+  enriched?: boolean;
+  /** Last playback in Unix milliseconds. */
+  played?: number | null;
   id: string;
   kind: MediaKind;
   title: string;
@@ -33,19 +48,88 @@ export interface Entry {
   favorite: boolean;
   position: number;
   duration: number;
+  /** Name exactly as the provider wrote it. */
+  label: string;
+  /** Language of a title (`es`) or country of a channel (`ES`). */
+  locale: string | null;
+  year: number | null;
+  /** Nominal vertical resolution. */
+  height: number | null;
+  /** Audio languages known so far. */
+  audio: string[];
+  rating: number | null;
+  /** Interchangeable sources of a channel. */
+  sources: number;
 }
 export interface Page {
   items: Entry[];
   total: number;
   categories: string[];
 }
+export type CatalogKind = 'movie' | 'series';
+export type RowKind = Filter | 'continue' | `continue-${CatalogKind}` | `new-${CatalogKind}`;
+export type Sort = '' | 'added' | 'title' | 'title-desc' | 'year' | 'year-asc' | 'rating';
+export interface Filters {
+  genre?: string;
+  language?: string;
+  from?: number;
+  to?: number;
+  rating?: number;
+  state?: 'unseen' | 'started' | 'seen';
+  /** Minimum vertical resolution. */
+  height?: number;
+  sort?: Sort;
+  /** Type shown in lists that mix them. */
+  only?: Exclude<MediaKind, 'episode'>;
+  grouped?: boolean;
+  safe?: boolean;
+}
 export interface Listing {
-  kind: Filter;
+  kind: RowKind;
   category: string;
   query: string;
   offset: number;
   limit: number;
+  filters?: Filters;
+  total?: number;
 }
+/** Values found in a catalog, with how many titles have each. */
+export interface Facets {
+  genres: [string, number][];
+  languages: [string, number][];
+  years: [number, number][];
+  heights: [number, number][];
+  rated: boolean;
+}
+export interface Suggestion {
+  kind: 'for-you' | 'because' | 'top-movie' | 'top-series' | 'discover';
+  seed: string | null;
+  items: Entry[];
+}
+/** Programme of a channel. Times in Unix seconds. */
+export interface Broadcast {
+  start: number;
+  stop: number;
+  title: string;
+  description: string | null;
+}
+export type HistoryScope =
+  | { type: 'all' }
+  | { type: 'kind'; kind: Exclude<MediaKind, 'series'> }
+  | { type: 'one'; kind: MediaKind; media: string };
+export interface PlayRequest {
+  id: number;
+  kind: MediaKind;
+  media: string;
+  session: number;
+  start: number;
+  volume: number;
+  muted: boolean;
+  auto: boolean;
+  audio: string;
+  subtitles: string;
+}
+
 export const types = {
   live: 'En directo',
   movie: 'Películas',
@@ -71,10 +155,13 @@ const messages: Record<string, string> = {
   database: 'No se ha podido abrir o actualizar la biblioteca local.',
   not_found: 'Este elemento ya no está disponible. Actualiza la fuente.',
   invalid: 'Comprueba los datos introducidos.',
-  busy: 'Hay una actualización en curso. Espera a que termine.',
+  busy: 'Hay otra operación en curso. Espera a que termine.',
   runtime: 'No se encuentra libmpv. Ejecuta scripts/prepare-player.ps1 y vuelve a intentarlo.',
   source: 'La emisión no está disponible. Prueba otro canal o actualiza la fuente.',
   player: 'No se ha podido iniciar la reproducción.',
+  no_guide: 'Esta fuente no ofrece una guía de programación.',
+  invalid_guide: 'No se ha podido leer la guía de programación del proveedor.',
+  browser: 'No se ha podido abrir el navegador.',
 };
 export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)
@@ -92,8 +179,12 @@ export function time(seconds: number) {
     part(n % 60)
   );
 }
+/** Closing credits count as watched. Keep in step with `FINISHED` in the desktop storage. */
+export function finished({ position, duration }: Pick<Entry, 'position' | 'duration'>) {
+  return duration > 0 && duration - position <= Math.max(5, Math.min(duration * 0.04, 300));
+}
 export function resumeAt(e: Entry) {
-  return e.kind !== 'live' && e.position >= 5 && e.duration - e.position > 5 ? e.position : 0;
+  return e.kind !== 'live' && e.position >= 5 && !finished(e) ? e.position : 0;
 }
 /** "T1 · E2", optionally followed by the episode title. */
 export function episodeLabel(e: Entry, withTitle = true) {
@@ -111,21 +202,6 @@ export interface Track {
   title: string;
   selected: boolean;
 }
-const languages = new Intl.DisplayNames(['es'], { type: 'language', fallback: 'none' });
-// ISO 639-2 bibliographic codes used by Matroska have no canonical BCP 47 form.
-const aliases: Record<string, string> = { ger: 'de', fre: 'fr', dut: 'nl', chi: 'zh', gre: 'el' };
-export function trackName({ lang, title }: Track, index: number) {
-  let name = '';
-  try {
-    if (lang && lang !== 'und') name = languages.of(aliases[lang] ?? lang) ?? lang;
-  } catch {
-    name = lang;
-  }
-  name = name.charAt(0).toUpperCase() + name.slice(1);
-  if (name && title && !title.toLowerCase().includes(name.toLowerCase()))
-    return name + ' · ' + title;
-  return title || name || 'Pista ' + String(index + 1);
-}
 
 export const api = {
   accounts: () => (isTauri() ? invoke<Account[]>('accounts') : Promise.resolve([] as Account[])),
@@ -133,11 +209,47 @@ export const api = {
     invoke<Account>('connect', { id, name, source }),
   remove: (id: number) => invoke<null>('remove', { id }),
   pick: () => invoke<string | null>('pick_playlist'),
-  browse: (id: number, listing: Listing) => invoke<Page>('browse', { id, ...listing }),
-  episodes: (id: number, series: string, refresh = false) =>
-    invoke<Entry[]>('episodes', { id, series, refresh }),
+  subscription: (id: number) => invoke<Subscription>('subscription', { id }),
+  browse: (id: number, { kind, category, query, offset, limit, filters }: Listing) => {
+    const { safe, grouped } = preferences();
+    const listing = {
+      kind,
+      category,
+      query,
+      offset,
+      limit,
+      filters: { safe, grouped, ...filters },
+    };
+    return invoke<Page>('browse', { id, listing });
+  },
+  facets: (id: number, kind: CatalogKind) =>
+    invoke<Facets>('facets', { id, kind, safe: preferences().safe }),
+  recommend: (id: number, day: number) =>
+    invoke<Suggestion[]>('recommend', { id, language: preferences().language, day }),
+  similar: (id: number, e: Entry) => invoke<Entry[]>('similar', { id, kind: e.kind, media: e.id }),
+  variants: (id: number, e: Entry) =>
+    invoke<Entry[]>('variants', { id, kind: e.kind, media: e.id }),
+  categoryRows: (id: number, groups: [CatalogKind, string][]) =>
+    invoke<Entry[][]>('category_rows', { id, groups, safe: preferences().safe }),
+  title: (id: number, kind: CatalogKind, media: string, refresh = false) =>
+    invoke<{ item: Entry; episodes: Entry[] }>('title_info', { id, kind, media, refresh }),
   favorite: (id: number, e: Entry) =>
     invoke<null>('favorite', { id, kind: e.kind, media: e.id, value: !e.favorite }),
   progress: (id: number, e: Entry, position: number, duration: number) =>
     invoke<null>('progress', { id, kind: e.kind, media: e.id, position, duration }),
+  watched: (id: number, e: Entry, value: boolean, season: number | null = null) =>
+    invoke<null>('watched', { id, kind: e.kind, media: e.id, season, value }),
+  dismiss: (id: number, e: Entry) => invoke<null>('dismiss', { id, kind: e.kind, media: e.id }),
+  clearHistory: (id: number, scope: HistoryScope) => invoke<number>('clear_history', { id, scope }),
+  refreshGuide: (id: number) => invoke<number>('refresh_guide', { id }),
+  onAir: (id: number, media: string[]) =>
+    invoke<{ id: string; items: Broadcast[] }[]>('on_air', { id, media }),
+  schedule: (id: number, media: string, fetch: boolean) =>
+    invoke<Broadcast[]>('schedule', { id, media, fetch }),
+  play: (request: PlayRequest) => invoke<Entry[]>('play', { request }),
+  probe: (id: number, e: Entry) => invoke<null>('probe', { id, kind: e.kind, media: e.id }),
+  saveTracks: (id: number, e: Entry, audio: string, subtitles: string) =>
+    invoke<null>('save_tracks', { id, kind: e.kind, media: e.id, audio, subtitles }),
+  openLink: (id: number, e: Entry, site: 'imdb' | 'tmdb' | 'trailer') =>
+    invoke<null>('open_link', { id, kind: e.kind, media: e.id, site }),
 };

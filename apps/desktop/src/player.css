@@ -342,6 +342,43 @@ button.light:hover {
   box-shadow: none;
 }
 
+.following {
+  max-width: 34vw;
+  margin-left: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  color: #d5d5da;
+  text-shadow: 0 1px 6px #000;
+}
+.programme {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px #000;
+}
+.programme .track {
+  position: relative;
+  flex: 1;
+  inset: auto;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #ffffff40;
+}
+.programme .track b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+.tool .health {
+  stroke-width: 2.4;
+}
+
 /* Panels */
 .panel {
   position: absolute;
@@ -394,7 +431,7 @@ button.light:hover {
   color: #c4c4ca;
   overflow-wrap: anywhere;
 }
-.option svg {
+.option > svg {
   color: var(--accent);
   visibility: hidden;
 }
@@ -402,7 +439,7 @@ button.light:hover {
   color: #fff;
   font-weight: 650;
 }
-.option[aria-pressed='true'] svg {
+.option[aria-pressed='true'] > svg {
   visibility: visible;
 }
 .drawer {
@@ -473,6 +510,48 @@ button.light:hover {
 .thumbnail.live img {
   object-fit: contain;
   padding: 5px;
+}
+
+.schedule {
+  margin: 0;
+  list-style: none;
+}
+.schedule li {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.schedule li[aria-current] {
+  background: #3a1219;
+  box-shadow: inset 3px 0 var(--accent);
+}
+.schedule time {
+  color: #c4c4ca;
+  font-variant-numeric: tabular-nums;
+}
+.schedule strong {
+  font-size: 15px;
+}
+.schedule small {
+  line-height: 1.45;
+}
+.schedule .programme {
+  margin: 6px 0;
+  gap: 9px;
+  font-size: 12px;
+}
+.sources .option small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sources .preference {
+  margin: 10px 12px 0;
+  padding: 14px 0 0;
+  border-top: 1px solid #ffffff1c;
+  font-size: 14px;
 }
 
 /* Feedback */

@@ -1,7 +1,7 @@
 {
   "name": "@herreratv/desktop",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "HerreraTV desktop app UI (React, runs inside Tauri).",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
+    "country-flag-icons": "1.6.20",
     "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -26,8 +26,17 @@ Live browsing uses a channel list over the video. Movies and series use 2:3 artw
 readable detail view and a persistent resume action. No automatic stream previews.
 
 The player draws over the picture between two dark gradients. Controls and cursor hide after
-three seconds of playback. Every pointer action has a key: Space, arrows, F, M, C, N and
-Escape. White marks the main action over video, red marks progress and the current choice.
+three seconds of playback. Every pointer action has a key: Space, arrows, F, M, C, I, S, G, N,
+Backspace and Escape. White marks the main action over video, red marks progress and the
+current choice.
+
+The stream panel stays open while the controls hide. It uses two blue area charts of the last
+minute with a shared time axis and separate scales. Its icon changes shape as well as color:
+green for a stable stream, amber for a tight one, red for one that is failing.
+
+Flags are SVG files, because Windows does not draw flag emoji. Always pair them with the
+language name, visible or as a tooltip. A flag stands for a language in movies and series and
+for a country in channels. Basque, Catalan and Galician have their own.
 
 ## Regenerate Windows assets
 

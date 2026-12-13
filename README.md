@@ -8,17 +8,40 @@ An open-source Windows 11 player for **live TV, movies and series**. Each device
 connect directly to your provider. No HerreraTV account, ads or telemetry. Bring your own
 authorized sources. HerreraTV includes no playlists or content.
 
-**Current state · 0.0.0**. Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history and progress stay on the device. The TV guide is pending and there is no published release yet. The interface is in Spanish.
+**Current state · 0.2.0**. Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history, progress and recommendations stay on the device. There is no published release yet. The interface is in Spanish.
 
 ![HerreraTV on Windows](assets/desktop.jpg)
 
-Before the first run, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
+The local installer made by `pnpm build` includes libmpv. For development, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 
-## Planned experience
+## Library and playback
 
-- **Live TV** from Xtream Codes, M3U URLs and local files with groups, quick switching and a guide.
-- **Movies and series** with details, seasons, episodes, audio tracks and subtitles.
-- **Local library** with favorites, search, history and playback progress.
+- **[Live TV](assets/channels.jpg)** with virtualized groups, country flags and what is on now. Sources of the same channel are grouped, and playback moves to another one when the current source stops or is about to.
+- **[Movie](assets/movie.jpg) and [series](assets/series.jpg) pages** with ratings, people, images, languages, technical data, other versions and similar titles. Xtream details are fetched on demand and cached.
+- **Discovery** with local recommendations, filters by genre, language, year, rating, quality and watched state, and six sort orders.
+- **Local library** with favorites, search, playback progress, watched marks and a history you can erase in whole or in part.
+- **Stream panel** with speed, buffer, bitrate, frame rate, dropped frames and interruptions.
+
+Screenshots use the test provider.
+
+![Playback with the stream panel and the sources of a channel](assets/player.jpg)
+
+| Key | Action |
+|---|---|
+| Space or K | Pause or continue |
+| ← / → | Change channel, or jump ten seconds |
+| ↑ / ↓ or mouse wheel | Volume |
+| M | Mute |
+| F or double click | Fullscreen |
+| C | Audio and subtitles |
+| I | Stream panel |
+| S | Sources of the channel |
+| G | Schedule of the channel |
+| N | Next episode or channel |
+| Backspace | Previous channel |
+| Esc | Close the panel, leave fullscreen or go back |
+
+Keyboard media keys work too. Lists use Tab, the arrow keys, Home, End and Enter. Escape or Alt + Left returns from a title to the filtered catalog.
 
 After desktop stabilizes, Google TV comes first, then Android phones. The proposed TV
 setup uses a temporary QR code or URL from a phone or PC, subject to secure pairing on
@@ -38,5 +61,7 @@ pnpm dev
 With the toolchain already installed, use `pnpm install --frozen-lockfile`.
 Run `pnpm check` for local checks, `pnpm build:web` for the UI and `pnpm build` for the
 Windows installer.
+
+Flags come from [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) (MIT).
 
 [Specification](docs/SPECIFICATION.md) · [Design](docs/DESIGN.md) · [Architecture](docs/adr/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [GPL-3.0-or-later](LICENSE)

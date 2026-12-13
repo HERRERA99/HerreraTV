@@ -71,55 +71,6 @@ nav button[aria-current] svg {
   scrollbar-width: thin;
   --gutter: 3.3vw;
 }
-.hero {
-  padding: clamp(46px, 8vh, 118px) var(--gutter);
-  min-height: 44vh;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: radial-gradient(ellipse at 86% 30%, #541520, transparent 70%);
-}
-.hero img {
-  height: 100%;
-  width: 58%;
-  object-fit: cover;
-  position: absolute;
-  right: 0;
-  top: 0;
-  z-index: -2;
-}
-.hero:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(to top, #090909, transparent 30%),
-    linear-gradient(90deg, #090909 0%, #090909 42%, #09090960 78%, transparent);
-  z-index: -1;
-}
-.hero h2,
-.hero p,
-.detail p {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-}
-.hero h2 {
-  font-size: clamp(40px, 4.4vw, 82px);
-  max-width: 76%;
-  letter-spacing: -0.045em;
-  line-height: 1.1;
-  margin: 13px 0;
-  padding-bottom: 0.12em;
-}
-.hero p {
-  width: 40vw;
-}
-.hero .actions button {
-  padding: 12px 22px;
-}
 .rows,
 .page {
   padding: 0 var(--gutter) 40px;
@@ -162,10 +113,11 @@ h3 {
   border-radius: 10px;
   overflow: hidden;
 }
-.poster b {
+.poster > b {
   max-width: 16ch;
   padding: 0 12px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
   font-weight: 600;
 }
 .poster.live,
@@ -174,7 +126,7 @@ h3 {
   background: linear-gradient(150deg, #272729, #171719);
   gap: 5px;
 }
-.poster.live b {
+.poster.live > b {
   display: none;
 }
 .poster img {
@@ -193,6 +145,49 @@ h3 {
   right: 6px;
   top: 8px;
   filter: drop-shadow(0 1px 5px #111);
+}
+.marks {
+  position: absolute;
+  z-index: 1;
+  left: 8px;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.marks b {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #000000c7;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.marks .flag b {
+  background: none;
+  padding: 0;
+}
+.seen {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #000000c7;
+  font-size: 11px;
+  font-weight: 650;
+}
+.score {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 7px;
+  font-weight: 600;
+  color: #e8c877;
 }
 .card:hover .poster {
   box-shadow: 0 0 0 2px white;
@@ -217,8 +212,7 @@ h3 {
 .page {
   padding-top: 6vh;
 }
-.page h2,
-dialog h2 {
+.page h2 {
   font-size: clamp(28px, 3.2vw, 48px);
   letter-spacing: -0.04em;
   margin: 8px 0 18px;
@@ -248,71 +242,21 @@ dialog h2 {
 .filters input:not([type='range']) {
   padding-left: 42px;
 }
-dialog {
-  background: var(--surface);
-  border: none;
-  border-radius: 16px;
-  padding: 32px;
-  width: min(760px, 85vw);
-  max-height: 86vh;
+
+.page .cards:not(.channels) {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(132px, 13vw, 230px), 1fr));
 }
-dialog::backdrop {
-  background: #000c;
-  backdrop-filter: blur(8px);
+.card:focus-visible .poster,
+.card:hover .poster {
+  transform: translateY(-4px);
+  box-shadow:
+    0 10px 24px #000b,
+    0 0 0 2px #fff;
 }
-.detail {
-  display: grid;
-  grid-template-columns: 26% minmax(0, 1fr);
-  gap: 26px;
-  margin: 12px 0 24px;
-}
-.detail p {
-  -webkit-line-clamp: 5;
-}
-.close {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  background: #000b;
-  border-radius: 50%;
-  width: 38px;
-  height: 38px;
-}
-.chapter {
-  display: grid;
-  grid-template-columns: 1.4em 124px minmax(0, 1fr) auto;
-  gap: 16px;
-  width: 100%;
-  margin-top: 6px;
-  padding: 10px 14px;
-  text-align: left;
-  background: none;
-}
-.chapter > b {
-  color: var(--muted);
-  font-size: 18px;
-}
-.chapter .poster {
-  aspect-ratio: 16/9;
-  border-radius: 7px;
-}
-.chapter .poster b {
-  display: none;
-}
-.chapter strong {
-  overflow-wrap: anywhere;
-}
-.chapter small {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.chapter > svg {
-  opacity: 0;
-}
-.chapter:is(:hover, :focus-visible) > svg {
-  opacity: 1;
+.card .poster {
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 .account {
   padding: 20px 26px;
@@ -341,15 +285,9 @@ dialog::backdrop {
   nav button {
     padding-block: 9px;
   }
-  .hero {
-    padding-block: 30px;
-  }
 }
 @media (max-width: 1100px) {
   .cards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .rows .card:nth-child(5) {
-    display: none;
   }
 }

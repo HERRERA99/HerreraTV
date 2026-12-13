@@ -1,0 +1,78 @@
+.account .plan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -10px 0 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.account .plan.soon {
+  color: #ffc46b;
+}
+.account > p:first-child {
+  margin-top: 0;
+}
+.preference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 14px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.preference + .preference {
+  border-top: 1px solid #ffffff14;
+}
+.preference select {
+  flex-shrink: 0;
+  width: min(45%, 270px);
+}
+.preference input[role='switch'] {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border-radius: 26px;
+  background: #4a4a50;
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.preference input[role='switch']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s;
+}
+.preference input[role='switch']:checked {
+  background: var(--action);
+}
+.preference input[role='switch']:checked::before {
+  transform: translateX(20px);
+}
+.confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #32151a;
+  font-size: 14px;
+}
+.confirm > span {
+  flex: 1 1 260px;
+  line-height: 1.45;
+}
+
+.page > h2 {
+  margin: 44px 0 18px;
+}

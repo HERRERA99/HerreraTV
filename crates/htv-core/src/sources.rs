@@ -1,4 +1,6 @@
 //! Provider credentials, playlist import and Xtream Codes catalogs.
+mod metadata;
+use crate::naming;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -37,6 +39,9 @@ pub struct Source {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Item {
+    /// Normalized title and technical information, without playback URLs.
+    #[serde(default)]
+    pub metadata: BTreeMap<String, String>,
     /// Stable identifier within a source and kind.
     pub id: String,
     /// One of live, movie, series or episode.
@@ -53,14 +58,43 @@ pub struct Item {
     pub episode: Option<u32>,
     /// Optional synopsis.
     pub description: Option<String>,
+    /// Programme guide identifier of a channel.
+    #[serde(default)]
+    pub guide: Option<String>,
     /// Sensitive playback URL. Empty for series until an episode is chosen.
     pub url: String,
 }
 
+/// Imported snapshot.
+pub struct Catalog {
+    /// Playable entries in provider order.
+    pub items: Vec<Item>,
+    /// Sensitive guide address announced by a playlist.
+    pub guide: Option<String>,
+}
+
+/// Public account details from an Xtream sign-in.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Subscription {
+    /// Provider status, such as `Active`.
+    pub status: Option<String>,
+    /// End of the subscription in Unix seconds.
+    pub expires: Option<i64>,
+    /// Streams allowed at the same time.
+    pub connections: Option<u32>,
+    /// Streams in use now.
+    pub active: Option<u32>,
+    /// Trial account.
+    pub trial: bool,
+}
+
 /// Validate credentials and import a snapshot. Call on a worker thread.
-pub fn load(source: &Source) -> Result<Vec<Item>> {
-    let items = match source.kind.as_str() {
-        "xtream" => Xtream::new(source)?.catalog()?,
+pub fn load(source: &Source) -> Result<Catalog> {
+    let catalog = match source.kind.as_str() {
+        "xtream" => Catalog {
+            items: Xtream::new(source)?.catalog()?,
+            guide: None,
+        },
         "url" => {
             let url = http_url(source.url.trim(), None).ok_or("invalid_source")?;
             let (base, bytes) = fetch(&client(&url), &url, MAX_BYTES)?;
@@ -92,14 +126,31 @@ pub fn load(source: &Source) -> Result<Vec<Item>> {
         }
         _ => return Err("invalid_source"),
     };
-    if items.is_empty() {
+    if catalog.items.is_empty() {
         Err("empty")
     } else {
-        Ok(items)
+        Ok(catalog)
     }
 }
 
-fn client(url: &Url) -> Agent {
+/// Read the subscription limits. Only Xtream accounts report them.
+pub fn subscription(source: &Source) -> Result<Subscription> {
+    let login: Value = Xtream::new(source)?.request("", None)?;
+    let info = &login["user_info"];
+    if !info.is_object() {
+        return Err(INVALID);
+    }
+    let number = |key: &str| number_id(&info[key]);
+    Ok(Subscription {
+        status: scalar(&info["status"]).filter(|s| s.len() <= 40),
+        expires: number("exp_date").and_then(|s| s.parse().ok()),
+        connections: number("max_connections").and_then(|s| s.parse().ok()),
+        active: number("active_cons").and_then(|s| s.parse().ok()),
+        trial: scalar(&info["is_trial"]).as_deref() == Some("1"),
+    })
+}
+
+pub(crate) fn client(url: &Url) -> Agent {
     Agent::config_builder()
         .user_agent(concat!("HerreraTV/", env!("CARGO_PKG_VERSION")))
         .max_redirects(5)
@@ -111,7 +162,7 @@ fn client(url: &Url) -> Agent {
         .into()
 }
 
-fn http_url(raw: &str, base: Option<&Url>) -> Option<Url> {
+pub(crate) fn http_url(raw: &str, base: Option<&Url>) -> Option<Url> {
     if raw.is_empty() || raw.chars().any(char::is_control) {
         return None;
     }
@@ -126,14 +177,27 @@ fn http_url(raw: &str, base: Option<&Url>) -> Option<Url> {
     Some(url)
 }
 
-fn fetch(agent: &Agent, url: &Url, limit: u64) -> Result<(Url, Vec<u8>)> {
-    // Raw transport errors routinely include the provider URL and its credentials.
-    let redact = |err| match err {
+// Raw transport errors routinely include the provider URL and its credentials.
+fn redact(err: ureq::Error) -> &'static str {
+    match err {
         ureq::Error::Timeout(_) => "timeout",
         ureq::Error::StatusCode(401 | 403) => "unauthorized",
         ureq::Error::BodyExceedsLimit(_) => "too_large",
         _ => "network",
-    };
+    }
+}
+
+/// Stream a large response instead of holding it in memory.
+pub(crate) fn open(agent: &Agent, url: &Url, limit: u64) -> Result<impl Read + use<>> {
+    let response = agent.get(url.as_str()).call().map_err(redact)?;
+    Ok(response
+        .into_body()
+        .into_with_config()
+        .limit(limit)
+        .reader())
+}
+
+fn fetch(agent: &Agent, url: &Url, limit: u64) -> Result<(Url, Vec<u8>)> {
     let mut response = agent.get(url.as_str()).call().map_err(redact)?;
     let base = http_url(&response.get_uri().to_string(), None).ok_or(INVALID)?;
     let bytes = response
@@ -173,14 +237,14 @@ fn number_id(value: &Value) -> Option<String> {
     scalar(value).filter(|s| s.bytes().all(|c| c.is_ascii_digit()))
 }
 
-struct Xtream<'a> {
+pub(crate) struct Xtream<'a> {
     source: &'a Source,
     base: Url,
     agent: Agent,
 }
 
 impl<'a> Xtream<'a> {
-    fn new(source: &'a Source) -> Result<Self> {
+    pub(crate) fn new(source: &'a Source) -> Result<Self> {
         if source.kind != "xtream"
             || [&source.username, &source.password]
                 .iter()
@@ -206,10 +270,18 @@ impl<'a> Xtream<'a> {
         })
     }
 
-    fn request<T: serde::de::DeserializeOwned>(
+    pub(crate) fn guide(&self) -> Result<Url> {
+        let mut url = self.base.join("xmltv.php").map_err(|_| "invalid_source")?;
+        url.query_pairs_mut()
+            .append_pair("username", &self.source.username)
+            .append_pair("password", &self.source.password);
+        Ok(url)
+    }
+
+    pub(crate) fn request<T: serde::de::DeserializeOwned>(
         &self,
         action: &str,
-        series: Option<&str>,
+        media: Option<&str>,
     ) -> Result<T> {
         let mut url = self
             .base
@@ -223,12 +295,20 @@ impl<'a> Xtream<'a> {
             if !action.is_empty() {
                 params.append_pair("action", action);
             }
-            if let Some(id) = series {
-                params.append_pair("series_id", id);
+            if let Some(id) = media {
+                params.append_pair(
+                    match action {
+                        "get_vod_info" => "vod_id",
+                        "get_short_epg" => "stream_id",
+                        _ => "series_id",
+                    },
+                    id,
+                );
             }
         }
         let limit = match action {
-            "" => 256 * 1024,
+            "" | "get_short_epg" => 256 * 1024,
+            "get_vod_info" => 4 * 1024 * 1024,
             "get_series_info" => 16 * 1024 * 1024,
             _ if action.ends_with("_categories") => 4 * 1024 * 1024,
             _ => MAX_BYTES,
@@ -310,12 +390,24 @@ impl<'a> Xtream<'a> {
                 }
                 .filter(|id| seen.insert(id.clone()));
                 let Some(id) = id else { continue };
+                if kind == "live" && row.title.as_deref().is_some_and(naming::separator) {
+                    continue;
+                }
                 let ext = if kind == "live" {
                     live_ext
                 } else {
                     extension(&row.ext)
                 };
                 catalog.push(Item {
+                    metadata: if kind == "live" {
+                        BTreeMap::new()
+                    } else {
+                        let mut fields = row.metadata;
+                        if let Some(url) = row.backdrop.as_deref().and_then(|s| self.logo(s)) {
+                            fields.insert("backdrop".into(), url);
+                        }
+                        fields
+                    },
                     title: row.title.unwrap_or_else(|| format!("#{id}")),
                     category: categories
                         .get(&row.category)
@@ -323,6 +415,7 @@ impl<'a> Xtream<'a> {
                         .unwrap_or_else(|| "Otros".to_owned()),
                     logo: self.logo(&row.logo),
                     description: row.plot,
+                    guide: row.guide.filter(|_| kind == "live"),
                     url: if kind == "series" {
                         String::new()
                     } else {
@@ -368,11 +461,14 @@ impl From<Value> for Row {
 }
 
 struct Listing {
+    metadata: BTreeMap<String, String>,
+    guide: Option<String>,
     stream_id: Option<String>,
     series_id: Option<String>,
     title: Option<String>,
     category: String,
     logo: String,
+    backdrop: Option<String>,
     plot: Option<String>,
     ext: String,
 }
@@ -385,10 +481,26 @@ impl Listing {
             return None;
         }
         Some(Self {
+            metadata: if row.get("epg_channel_id").is_some() || row["stream_type"] == "live" {
+                BTreeMap::new()
+            } else {
+                metadata::fields(row)
+            },
+            guide: scalar(&row["epg_channel_id"]).filter(|s| s != "null"),
             stream_id,
             series_id,
             title: scalar(&row["name"]).or_else(|| scalar(&row["title"])),
             category: scalar(&row["category_id"]).unwrap_or_default(),
+            backdrop: row["backdrop_path"]
+                .as_str()
+                .or_else(|| {
+                    row["backdrop_path"]
+                        .as_array()?
+                        .iter()
+                        .find_map(Value::as_str)
+                })
+                .filter(|s| !matches!(s.trim(), "" | "null" | "N/A"))
+                .map(str::to_owned),
             logo: row["stream_icon"]
                 .as_str()
                 .filter(|s| !s.is_empty())
@@ -410,13 +522,108 @@ fn extension(ext: &str) -> &str {
     }
 }
 
-/// Fetch an Xtream season/episode index on demand. Call on a worker thread.
-pub fn episodes(source: &Source, id: &str) -> Result<Vec<Item>> {
+/// Load a single movie or series, including its episode index, on a worker thread.
+pub fn details(
+    source: &Source,
+    kind: &str,
+    id: &str,
+) -> Result<(BTreeMap<String, String>, Vec<Item>)> {
     if id.is_empty() || !id.bytes().all(|c| c.is_ascii_digit()) {
         return Err("invalid_source");
     }
     let api = Xtream::new(source)?;
-    let info: Value = api.request("get_series_info", Some(id))?;
+    let action = match kind {
+        "series" => "get_series_info",
+        "movie" => "get_vod_info",
+        _ => return Err("invalid"),
+    };
+    let info: Value = api.request(action, Some(id))?;
+    if !info.is_object() || info["user_info"]["auth"] == 0 {
+        return Err(INVALID);
+    }
+    let mut fields = BTreeMap::new();
+    for row in [
+        &info,
+        &info["movie_data"],
+        &info["series_data"],
+        &info["info"],
+    ] {
+        if !row.is_object() {
+            continue;
+        }
+        fields.extend(metadata::fields(row));
+        if let Some(plot) = ["plot", "description", "overview"]
+            .iter()
+            .find_map(|k| scalar(&row[*k]).filter(|s| s != "null"))
+        {
+            fields.insert("plot".into(), plot);
+        }
+        for (name, keys) in [
+            ("poster", "movie_image cover_big cover stream_icon poster"),
+            ("backdrop", "backdrop_path backdrop fanart"),
+        ] {
+            let picture = keys.split_whitespace().find_map(|key| {
+                let raw = &row[key];
+                let images = raw
+                    .as_array()
+                    .map_or_else(|| std::slice::from_ref(raw), Vec::as_slice);
+                images
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .filter(|s| !matches!(s.trim(), "null" | "N/A" | ""))
+                    .find_map(|s| api.logo(s))
+            });
+            if let Some(url) = picture {
+                fields.insert(name.into(), url);
+            }
+        }
+        let gallery = row["backdrop_path"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|s| api.logo(s))
+            .take(12)
+            .collect::<Vec<_>>();
+        if gallery.len() > 1 {
+            // Public artwork has no query and spaces are escaped.
+            fields.insert("gallery".into(), gallery.join(" "));
+        }
+    }
+    for row in info["seasons"].as_array().into_iter().flatten().take(200) {
+        let Some(number) = number_id(&row["season_number"]) else {
+            continue;
+        };
+        let cover = ["cover_big", "cover", "cover_tmdb"]
+            .iter()
+            .filter_map(|k| row[*k].as_str())
+            .filter(|s| !matches!(s.trim(), "null" | "N/A" | ""))
+            .find_map(|s| api.logo(s));
+        for (name, value) in [
+            ("name", scalar(&row["name"])),
+            ("plot", scalar(&row["overview"])),
+            ("released", scalar(&row["air_date"])),
+            ("rating", scalar(&row["vote_average"]).filter(|s| s != "0")),
+            ("cover", cover),
+        ] {
+            if let Some(value) = value.filter(|s| s != "null" && s.len() <= 8192) {
+                fields.insert(format!("season.{number}.{name}"), value);
+            }
+        }
+    }
+    let items = if kind == "series" && !info["episodes"].is_null() {
+        parse_episodes(&api, &info)?
+    } else {
+        Vec::new()
+    };
+    if items.is_empty() && fields.is_empty() {
+        return Err("empty");
+    }
+    Ok((fields, items))
+}
+
+fn parse_episodes(api: &Xtream<'_>, info: &Value) -> Result<Vec<Item>> {
     let mut result = Vec::new();
     let mut seen = HashSet::new();
     let mut collect = |season: Option<u32>, rows: &Value| -> Result<()> {
@@ -432,17 +639,26 @@ pub fn episodes(source: &Source, id: &str) -> Result<Vec<Item>> {
             let episode = number(&row["episode_num"]);
             let ext = extension(row["container_extension"].as_str().unwrap_or_default());
             let details = &row["info"];
+            let mut metadata = metadata::fields(row);
+            metadata.extend(metadata::fields(details));
             result.push(Item {
+                metadata,
                 title: scalar(&row["title"])
                     .or_else(|| scalar(&row["name"]))
                     .unwrap_or_else(|| format!("#{id}")),
                 category: season.map_or_else(|| "Otros".into(), |s| format!("Temporada {s}")),
-                description: scalar(&details["plot"]).or_else(|| scalar(&details["description"])),
-                logo: api.logo(details["movie_image"].as_str().unwrap_or_default()),
+                description: scalar(&details["plot"])
+                    .or_else(|| scalar(&details["description"]))
+                    .or_else(|| scalar(&row["plot"])),
+                logo: ["movie_image", "cover", "still_path"]
+                    .iter()
+                    .filter_map(|k| details[*k].as_str())
+                    .find_map(|s| api.logo(s)),
                 url: api.playback("series", &id, ext)?,
                 kind: "episode".into(),
                 season,
                 episode,
+                guide: None,
                 id,
             });
         }
@@ -467,11 +683,7 @@ pub fn episodes(source: &Source, id: &str) -> Result<Vec<Item>> {
             row.episode.unwrap_or(u32::MAX),
         )
     });
-    if result.is_empty() {
-        Err("empty")
-    } else {
-        Ok(result)
-    }
+    Ok(result)
 }
 
 #[derive(Default)]
@@ -542,7 +754,24 @@ fn fingerprint(fields: &[&str]) -> String {
     id
 }
 
-fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Vec<Item>> {
+/// Guide address in the `#EXTM3U` line. Some lists announce several, separated by commas.
+fn guide_url(header: &str, base: Option<&Url>) -> Option<String> {
+    let lower = header.to_ascii_lowercase();
+    let start = ["url-tvg=", "tvg-url="]
+        .iter()
+        .find_map(|key| lower.find(key).map(|at| at + key.len()))?;
+    let value = header.get(start..)?;
+    let value = match value.chars().next()? {
+        quote @ ('"' | '\'') => value[1..].split(quote).next()?,
+        _ => value.split_whitespace().next()?,
+    };
+    value
+        .split(',')
+        .find_map(|url| http_url(url.trim(), base))
+        .map(Into::into)
+}
+
+fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Catalog> {
     let text = String::from_utf8(bytes).unwrap_or_else(|e| {
         encoding_rs::WINDOWS_1252
             .decode(e.as_bytes())
@@ -554,6 +783,7 @@ fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Vec<Item>> {
     let mut guides = HashMap::new();
     let mut metadata = Tags::default();
     let mut declared = false;
+    let mut guide = None;
     for line in text
         .trim_start_matches('\u{feff}')
         .lines()
@@ -567,7 +797,13 @@ fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Vec<Item>> {
                 | "#EXT-X-TARGETDURATION"
                 | "#EXT-X-MEDIA-SEQUENCE"
                 | "#EXT-X-I-FRAME-STREAM-INF" => return Err("hls"),
-                "#EXTM3U" => declared = true,
+                _ if tag
+                    .get(..7)
+                    .is_some_and(|t| t.eq_ignore_ascii_case("#EXTM3U")) =>
+                {
+                    declared = true;
+                    guide = guide.or_else(|| guide_url(line, base));
+                }
                 "#EXTINF" => {
                     declared = true;
                     metadata = tags(value)
@@ -604,7 +840,7 @@ fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Vec<Item>> {
             &url[..url::Position::AfterPath],
             meta.name,
         ]);
-        if !seen.insert(id.clone()) {
+        if !seen.insert(id.clone()) || (kind == "live" && naming::separator(meta.name)) {
             continue;
         }
         if kind == "live" && !meta.guide_id.is_empty() {
@@ -627,9 +863,11 @@ fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Vec<Item>> {
                 meta.category.into()
             },
             logo: artwork(meta.logo, base),
+            metadata: BTreeMap::new(),
             season: None,
             episode: None,
             description: None,
+            guide: (kind == "live" && !meta.guide_id.is_empty()).then(|| meta.guide_id.to_owned()),
             url: url.into(),
         });
     }
@@ -639,7 +877,7 @@ fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Vec<Item>> {
             items[i].id = fingerprint(&["guide", guide_id]);
         }
     }
-    Ok(items)
+    Ok(Catalog { items, guide })
 }
 
 #[cfg(test)]
@@ -703,7 +941,7 @@ mod tests {
                     r#"[{"name":"TV","stream_id":1,"category_id":3,"stream_icon":"https://example.test/tv.png?token=hidden"},{"name":"Duplicate","stream_id":"1"}]"#
                 }
                 Some("get_vod_streams") => {
-                    r#"[{"name":"Film","stream_id":"1","container_extension":"mkv","category_id":"3"}]"#
+                    r#"[{"name":"Film","stream_id":"1","container_extension":"mkv","category_id":"3","added":"1640000000","backdrop_path":["/picture.jpg"]}]"#
                 }
                 Some("get_series") => {
                     r#"[{"name":"Show","series_id":"1","plot":"A show","cover":"https://example.test/show.jpg"}]"#
@@ -715,7 +953,7 @@ mod tests {
             }
         });
         let source = account(format!("{url}get.php?old=discard"));
-        let rows = load(&source).unwrap();
+        let rows = load(&source).unwrap().items;
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0].category, "Group");
         assert_eq!(rows[0].logo, None);
@@ -724,6 +962,8 @@ mod tests {
             format!("{url}live/test+name/pass%2Fwith%3Fsymbols/1.m3u8")
         );
         assert_eq!(rows[1].category, "Group");
+        assert_eq!(rows[1].metadata["added"], "1640000000");
+        assert!(rows[1].metadata["backdrop"].ends_with("/picture.jpg"));
         assert!(
             rows[1]
                 .url
@@ -731,7 +971,7 @@ mod tests {
         );
         assert_eq!(rows[2].description.as_deref(), Some("A show"));
         assert!(rows[2].url.is_empty());
-        let episodes = episodes(&source, &rows[2].id).unwrap();
+        let (_, episodes) = details(&source, "series", &rows[2].id).unwrap();
         assert_eq!(episodes[0].season, Some(2));
         assert_eq!(episodes[1].episode, Some(2));
         assert_eq!(episodes[2].season, Some(10));
@@ -740,6 +980,26 @@ mod tests {
                 .url
                 .ends_with("/series/test+name/pass%2Fwith%3Fsymbols/18.mkv")
         );
+    }
+
+    #[test]
+    fn fetches_public_vod_metadata_by_id() {
+        let url = provider(1, |path| {
+            assert!(path.ends_with("&action=get_vod_info&vod_id=42"));
+            r#"{"info":{"genre":["Drama","Comedy"],"actors":[{"name":"Ada"},"Max"],"rating":7.8,"movie_image":"https://test.invalid/img.jpg?token=secret","backdrop_path":["/scene.jpg"],"video":{"width":1920},"audio":{"codec_name":"aac"},"plot":"Synopsis"},"movie_data":{"container_extension":"mkv","direct_source":"https://example.org/secret","year":"2024"}}"#
+        });
+        let (fields, items) = details(&account(url.clone()), "movie", "42").unwrap();
+        assert!(items.is_empty());
+        assert_eq!(fields["genre"], "Drama, Comedy");
+        assert_eq!(fields["cast"], "Ada, Max");
+        assert_eq!(fields["rating"], "7.8");
+        assert_eq!(fields["width"], "1920");
+        assert_eq!(fields["format"], "mkv");
+        assert_eq!(fields["year"], "2024");
+        assert_eq!(fields["audio"], "aac");
+        assert!(fields["backdrop"].ends_with("/scene.jpg"));
+        assert!(!fields.contains_key("poster"));
+        assert!(!fields.values().any(|v| v.contains("secret")));
     }
 
     #[test]
@@ -775,7 +1035,7 @@ mod tests {
                 r#"{"user_info":{"auth":1,"status":"Active"}}"#
             }
         });
-        let rows = load(&account(url)).unwrap();
+        let rows = load(&account(url)).unwrap().items;
         assert_eq!(rows.len(), 2);
         assert_eq!((rows[0].id.as_str(), rows[1].id.as_str()), ("4", "9"));
     }
@@ -790,7 +1050,7 @@ mod tests {
             kind: "url".into(),
             ..account(url.clone())
         };
-        let rows = load(&source).unwrap();
+        let rows = load(&source).unwrap().items;
         assert_eq!(rows[0].title, "Noticias, ES");
         assert_eq!(rows[0].category, "Info, 24 horas");
         assert_eq!(
@@ -809,7 +1069,7 @@ mod tests {
             kind: "file".into(),
             ..account(path.to_str().unwrap().into())
         };
-        let rows = load(&source).unwrap();
+        let rows = load(&source).unwrap().items;
         std::fs::remove_file(path).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].title, "España");
@@ -820,8 +1080,12 @@ mod tests {
     #[test]
     fn preserves_identity_on_signed_url_refresh_and_rejects_hls() {
         let raw = "#EXTM3U\n#EXTINF:-1 tvg-id=01,Cadena\nhttps://example.test/1?token=";
-        let old = playlist(format!("{raw}old").into_bytes(), None).unwrap();
-        let new = playlist(format!("{raw}new").into_bytes(), None).unwrap();
+        let old = playlist(format!("{raw}old").into_bytes(), None)
+            .unwrap()
+            .items;
+        let new = playlist(format!("{raw}new").into_bytes(), None)
+            .unwrap()
+            .items;
         assert_eq!(old[0].id, new[0].id);
         assert!(matches!(
             playlist(b"#EXTM3U\n#EXT-X-TARGETDURATION:5\npart.ts".into(), None),

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use crate::{
     player,
-    storage::{Account, Entry, Page, Store},
+    storage::{Account, Broadcast, Entry, Facets, Listing, OnAir, Page, Scope, Shelf, Store},
 };
-use htv_core::sources::{self, Source};
+use htv_core::{
+    guide,
+    sources::{self, Source, Subscription},
+};
 use htv_player::Options;
 use std::{
+    collections::BTreeMap,
     path::Path,
     sync::{Arc, Mutex},
 };
@@ -16,12 +20,14 @@ pub(super) struct Library {
     db: Result<Arc<Store>>,
     // Serialize catalog replacements and deletes, but let reads proceed during downloads.
     writer: Arc<Mutex<()>>,
+    guide: Arc<Mutex<()>>,
 }
 impl Library {
     pub(super) fn new(path: &Path) -> Self {
         Self {
             db: Store::open(path).map(Arc::new),
             writer: Arc::default(),
+            guide: Arc::default(),
         }
     }
     fn store(&self) -> Result<Arc<Store>> {
@@ -62,8 +68,10 @@ pub(super) async fn connect(
             Some(s) => s,
             None => db.source(id.ok_or("invalid")?)?,
         };
-        let items = sources::load(&source)?;
-        db.save(id, name, &source, &items)
+        let catalog = sources::load(&source)?;
+        let account = db.save(id, name, &source, &catalog.items)?;
+        db.set_guide_url(account.id, catalog.guide.as_deref())?;
+        Ok(account)
     })
     .await
 }
@@ -79,48 +87,184 @@ pub(super) async fn remove(state: State<'_, Library>, id: i64) -> Result<()> {
     .await
 }
 
+/// Subscription limits reported by the provider.
+#[tauri::command]
+pub(super) async fn subscription(state: State<'_, Library>, id: i64) -> Result<Subscription> {
+    let db = state.store()?;
+    background(move || sources::subscription(&db.source(id)?)).await
+}
+
 #[tauri::command]
 pub(super) async fn browse(
     state: State<'_, Library>,
     id: i64,
-    kind: String,
-    category: String,
-    query: String,
-    offset: u32,
-    limit: u32,
+    mut listing: Listing,
 ) -> Result<Page> {
     let db = state.store()?;
-    background(move || db.browse(id, &kind, &category, &query, offset, limit.clamp(1, 100))).await
+    listing.limit = listing.limit.clamp(1, 100);
+    background(move || db.browse(id, &listing)).await
 }
 
 #[tauri::command]
-pub(super) async fn episodes(
+pub(super) async fn facets(
     state: State<'_, Library>,
     id: i64,
-    series: String,
-    refresh: bool,
+    kind: String,
+    safe: bool,
+) -> Result<Facets> {
+    let db = state.store()?;
+    background(move || db.facets(id, &kind, safe)).await
+}
+
+#[tauri::command]
+pub(super) async fn recommend(
+    state: State<'_, Library>,
+    id: i64,
+    language: String,
+    day: u64,
+) -> Result<Vec<Shelf>> {
+    let db = state.store()?;
+    background(move || db.recommend(id, &language, day)).await
+}
+
+#[tauri::command]
+pub(super) async fn similar(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
 ) -> Result<Vec<Entry>> {
+    let db = state.store()?;
+    background(move || db.similar(id, &kind, &media)).await
+}
+
+#[tauri::command]
+pub(super) async fn variants(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+) -> Result<Vec<Entry>> {
+    let db = state.store()?;
+    background(move || db.variants(id, &kind, &media)).await
+}
+
+/// Download the programme guide. Only one import runs at a time.
+#[tauri::command]
+pub(super) async fn refresh_guide(state: State<'_, Library>, id: i64) -> Result<u32> {
+    let db = state.store()?;
+    let busy = Arc::clone(&state.guide);
+    background(move || {
+        let _guard = busy.try_lock().map_err(|_| "busy")?;
+        let (source, url, channels) = db.guide_request(id)?;
+        if channels.is_empty() {
+            return Err("no_guide");
+        }
+        let guide = guide::load(&source, url.as_deref(), &channels, now())?;
+        db.save_guide(id, &guide)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(super) async fn on_air(
+    state: State<'_, Library>,
+    id: i64,
+    media: Vec<String>,
+) -> Result<Vec<OnAir>> {
+    let db = state.store()?;
+    background(move || db.on_air(id, &media)).await
+}
+
+/// Programmes of a channel. With `fetch`, asks an Xtream provider when none is stored.
+#[tauri::command]
+pub(super) async fn schedule(
+    state: State<'_, Library>,
+    id: i64,
+    media: String,
+    fetch: bool,
+) -> Result<Vec<Broadcast>> {
+    let db = state.store()?;
+    background(move || {
+        let stored = db.schedule(id, &media)?;
+        let current = stored.first().is_some_and(|p| p.start <= now());
+        if fetch
+            && !current
+            && let Some(channel) = db.unlisted(id, &media)?
+        {
+            let source = db.source(id)?;
+            if source.kind == "xtream" {
+                let programmes = guide::short(&source, &media, &channel)?;
+                if !programmes.is_empty() {
+                    db.save_short_guide(id, &media, &channel, &programmes)?;
+                    return db.schedule(id, &media);
+                }
+            }
+        }
+        Ok(stored)
+    })
+    .await
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
+}
+
+#[tauri::command]
+pub(super) async fn category_rows(
+    state: State<'_, Library>,
+    id: i64,
+    groups: Vec<(String, String)>,
+    safe: bool,
+) -> Result<Vec<Vec<Entry>>> {
+    let db = state.store()?;
+    background(move || db.category_rows(id, &groups, safe)).await
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct Title {
+    item: Entry,
+    episodes: Vec<Entry>,
+}
+
+#[tauri::command]
+pub(super) async fn title_info(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+    refresh: bool,
+) -> Result<Title> {
+    if !matches!(kind.as_str(), "movie" | "series") {
+        return Err("invalid");
+    }
     let db = state.store()?;
     let writer = Arc::clone(&state.writer);
     background(move || {
-        if !refresh {
-            let cached = db.episodes(id, &series)?;
-            if !cached.is_empty() {
-                return Ok(cached);
+        if refresh {
+            let source = db.source(id)?;
+            db.title(id, &kind, &media)?;
+            let (fields, items) = sources::details(&source, &kind, &media)?;
+            let _guard = writer.lock().map_err(|_| "database")?;
+            let current = db.source(id)?;
+            if source.url != current.url
+                || source.kind != current.kind
+                || source.username != current.username
+                || source.password != current.password
+            {
+                return Err("not_found");
             }
+            db.save_details(id, &kind, &media, fields, &items)?;
         }
-        let source = db.source(id)?;
-        db.item(id, "series", &series)?;
-        let items = sources::episodes(&source, &series)?;
-        let _guard = writer.lock().map_err(|_| "database")?;
-        let current = db.source(id)?;
-        if source.url != current.url
-            || source.username != current.username
-            || source.password != current.password
-        {
-            return Err("not_found");
-        }
-        db.save_episodes(id, &series, &items)
+        let item = db.title(id, &kind, &media)?;
+        let episodes = if kind == "series" {
+            db.episodes(id, &media)?
+        } else {
+            Vec::new()
+        };
+        Ok(Title { item, episodes })
     })
     .await
 }
@@ -150,6 +294,138 @@ pub(super) async fn progress(
     background(move || db.progress(id, &kind, &media, position, duration)).await
 }
 
+#[tauri::command]
+pub(super) async fn watched(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+    season: Option<u32>,
+    value: bool,
+) -> Result<()> {
+    let db = state.store()?;
+    background(move || db.watched(id, &kind, &media, season, value)).await
+}
+
+#[tauri::command]
+pub(super) async fn dismiss(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+) -> Result<()> {
+    let db = state.store()?;
+    background(move || db.dismiss(id, &kind, &media)).await
+}
+
+#[tauri::command]
+pub(super) async fn clear_history(state: State<'_, Library>, id: i64, scope: Scope) -> Result<u32> {
+    let db = state.store()?;
+    background(move || db.clear_history(id, &scope)).await
+}
+
+/// Remember the languages the player found in a file.
+#[tauri::command]
+pub(super) async fn save_tracks(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+    audio: String,
+    subtitles: String,
+) -> Result<()> {
+    let db = state.store()?;
+    background(move || db.save_tracks(id, &kind, &media, &audio, &subtitles, BTreeMap::new())).await
+}
+
+/// Read the languages and format of a film or an episode without playing it.
+#[tauri::command]
+pub(super) async fn probe(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+) -> Result<()> {
+    if !matches!(kind.as_str(), "movie" | "episode") {
+        return Err("invalid");
+    }
+    let db = state.store()?;
+    background(move || {
+        let urls = db.urls(id, &kind, &[&media])?;
+        let found = htv_player::probe(urls.first().ok_or("not_found")?)?;
+        let audio = found.audio.join(",");
+        let subtitles = found.subtitles.join(",");
+        db.save_tracks(id, &kind, &media, &audio, &subtitles, found.fields)
+    })
+    .await
+}
+
+/// Open a public page about a title in the default browser. The address is built here from
+/// validated identifiers, so the page cannot open anything else.
+#[tauri::command]
+#[allow(unsafe_code)]
+pub(super) async fn open_link(
+    state: State<'_, Library>,
+    id: i64,
+    kind: String,
+    media: String,
+    site: String,
+) -> Result<()> {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let db = state.store()?;
+    background(move || {
+        let item = db.title(id, &kind, &media)?;
+        let url: Vec<u16> = link(&kind, &site, &item.metadata)?
+            .encode_utf16()
+            .chain([0])
+            .collect();
+        // SAFETY: both strings are terminated and outlive the call.
+        let result = unsafe {
+            ShellExecuteW(
+                std::ptr::null_mut(),
+                windows_sys::w!("open"),
+                url.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        // Values up to 32 are error codes.
+        if result as isize > 32 {
+            Ok(())
+        } else {
+            Err("browser")
+        }
+    })
+    .await
+}
+
+fn link(kind: &str, site: &str, metadata: &BTreeMap<String, String>) -> Result<String> {
+    let field = |key: &str| metadata.get(key).map(String::as_str).unwrap_or_default();
+    let digits = |s: &str| (1..=12).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+    let (imdb, tmdb, trailer) = (field("imdb"), field("tmdb"), field("trailer"));
+    match site {
+        "imdb" if imdb.strip_prefix("tt").is_some_and(digits) => {
+            Ok(format!("https://www.imdb.com/title/{imdb}/"))
+        }
+        "tmdb" if digits(tmdb) => {
+            let section = if kind == "movie" { "movie" } else { "tv" };
+            Ok(format!(
+                "https://www.themoviedb.org/{section}/{tmdb}?language=es-ES"
+            ))
+        }
+        "trailer"
+            if trailer.len() == 11
+                && trailer
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) =>
+        {
+            Ok(format!("https://www.youtube.com/watch?v={trailer}"))
+        }
+        _ => Err("not_found"),
+    }
+}
+
 #[derive(serde::Deserialize)]
 pub(super) struct Request {
     id: i64,
@@ -159,34 +435,50 @@ pub(super) struct Request {
     start: f64,
     volume: f64,
     muted: bool,
+    /// Change to another source of the channel when one fails.
+    auto: bool,
+    /// Preferred languages, separated by commas.
+    audio: String,
+    subtitles: String,
 }
 
+/// Start playback. Returns the interchangeable sources of a channel, the chosen one first.
 #[tauri::command]
 pub(super) fn play(
     window: WebviewWindow,
     state: State<'_, Library>,
     request: Request,
-) -> Result<()> {
+) -> Result<Vec<Entry>> {
     let Request {
-        id,
-        kind,
-        media,
-        session,
-        start,
-        volume,
-        muted,
+        id, kind, media, ..
     } = request;
     if !matches!(kind.as_str(), "movie" | "episode" | "live") {
         return Err("invalid");
     }
-    let item = state.store()?.item(id, &kind, &media)?;
-    let options = Options {
-        live: kind == "live",
-        start,
-        volume,
-        muted,
+    let db = state.store()?;
+    let live = kind == "live";
+    let sources = if live {
+        db.variants(id, &kind, &media)?
+    } else {
+        Vec::new()
     };
-    player::open(&window, session, item.url, options)
+    let urls = if live {
+        let ids = sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
+        db.urls(id, &kind, &ids)?
+    } else {
+        db.urls(id, &kind, &[&media])?
+    };
+    let options = Options {
+        live,
+        start: request.start,
+        volume: request.volume,
+        muted: request.muted,
+        auto: request.auto,
+        audio: request.audio,
+        subtitles: request.subtitles,
+    };
+    player::open(&window, request.session, urls, options)?;
+    Ok(sources)
 }
 
 // Windows common dialog only grants a path for a user-selected playlist.
@@ -221,4 +513,28 @@ pub(super) async fn pick_playlist(window: WebviewWindow) -> Result<Option<String
             .map_err(|_| "file")
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links_only_reach_known_sites() {
+        let data = |key: &str, value: &str| BTreeMap::from([(key.to_owned(), value.to_owned())]);
+        assert_eq!(
+            link("movie", "imdb", &data("imdb", "tt0133093")),
+            Ok("https://www.imdb.com/title/tt0133093/".into())
+        );
+        assert!(link("series", "tmdb", &data("tmdb", "1399")).is_ok_and(|u| u.contains("/tv/")));
+        assert!(link("movie", "trailer", &data("trailer", "aqz-KE-bpKQ")).is_ok());
+        for (site, value) in [
+            ("imdb", "tt01/../../x"),
+            ("tmdb", "12?x=1"),
+            ("trailer", "https://a.b"),
+            ("other", "1"),
+        ] {
+            assert!(link("movie", site, &data(site, value)).is_err());
+        }
+    }
 }
