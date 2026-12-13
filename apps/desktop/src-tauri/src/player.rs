@@ -10,12 +10,12 @@ static PLAYER: Mutex<Option<(u32, Player)>> = Mutex::new(None);
 pub(super) fn open(
     window: &WebviewWindow,
     session: u32,
-    source: String,
+    urls: Vec<String>,
     options: Options,
 ) -> Result<(), &'static str> {
     let parent = window.hwnd().map_err(|_| "window")?.0 as isize;
     let mut slot = PLAYER.lock().map_err(|_| "player")?;
-    let player = Player::open(parent, source, options)?;
+    let player = Player::open(parent, urls, options)?;
     *slot = Some((session, player));
     Ok(())
 }

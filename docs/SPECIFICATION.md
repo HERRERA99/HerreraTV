@@ -25,21 +25,29 @@ viewing depends on the subscription. See [feature status](FEATURES.md) for what 
 
 ## Viewing
 
-- **Home** shows continue watching, favorite channels, recent viewing and new additions.
-  Omit empty rows. Opening a title never starts a preview.
+- **Home** shows continue watching, recommendations, the viewer's channels and new additions.
+  Compute recommendations on the device and explain them when they come from one title.
+  Never suggest adult content. Omit empty rows. Opening a title never starts a preview.
 - **Live TV** keeps categories and a channel list accessible during playback. Stop the
   previous session before opening another. Cancel stale retries when switching. Surface
   an actionable error after bounded backoff. Never probe every channel on import.
+  Group the sources of a channel. Leave a failing source for another one, say why, and let
+  the viewer choose or turn the change off.
 - **Guide** prefers stable channel IDs, offers manual correction for ambiguous matches and
   renders UTC instants in local time. Missing guide data must never block playback.
 - **Movies** show available artwork, synopsis, year and duration with a fallback title.
+  Show languages only when the provider, the name or the file states them. Open a file to
+  read its tracks only when asked.
   **Series** group episodes by season and preserve provider order where numbering is absent.
   Offer resume or restart, explicit watched state and the next available episode.
 - **Library** separates favorite channels from saved movies and shows. Search across
   visible groups and content types. Keep filters and selection when returning from details.
+  Offer only the filter values present in the catalog. Ask before deleting history and keep
+  favorites.
 - **Player** supports keyboard and pointer, fullscreen, volume, mute and available tracks.
   Offer seek only for seekable media. Save progress periodically and on pause, stop or
-  orderly exit. Never resume live content at an old timestamp.
+  orderly exit. Never resume live content at an old timestamp. Show measurements of the
+  stream on request, with a plain summary of its health.
 
 ## Data boundaries
 
@@ -49,7 +57,7 @@ viewing depends on the subscription. See [feature status](FEATURES.md) for what 
 | Category | Source, media kind, provider group ID or normalized group name |
 | Media | Source + kind + provider ID. Kinds include channel, movie, series and episode |
 | Episode | Media ID, parent series, season and ordering data |
-| Programme | Channel ID, UTC interval and title |
+| Programme | Guide channel ID, UTC interval, title and description. Kept from 3 hours ago to 36 hours ahead |
 | Personal state | Media ID, favorite or saved flag, watched state, progress, duration and last play time |
 
 Use stable local keys across refreshes. For M3U prefer a unique guide ID within a source,

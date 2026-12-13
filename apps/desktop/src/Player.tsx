@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // libmpv draws on a native surface behind this transparent page. See ADR-0002.
+import { LiveQueue } from './Channels';
 import { invoke } from '@tauri-apps/api/core';
 import {
   useEffect,
@@ -7,15 +8,15 @@ import {
   useRef,
   useState,
   type MouseEvent,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  CalendarDays,
   Captions,
-  Check,
   Info,
+  Layers,
   ListVideo,
   Maximize,
   Minimize,
@@ -39,30 +40,21 @@ import {
   message,
   resumeAt,
   time,
-  trackName,
   type Entry,
   type Listing,
   type Track,
 } from './api';
+import { Option, Tool } from './controls';
+import { Flag } from './Flags';
+import { trackName } from './labels';
+import { normalize, playerCodes } from './languages';
+import { useSchedule } from './guide';
+import { Airing, Schedule, SourceList } from './LivePanels';
+import { preferences } from './preferences';
+import { diagnose, switched, type Status } from './stream';
+import { HealthIcon, StreamStats, type Reading } from './StreamStats';
 import './player.css';
 
-interface Status {
-  state: 'loading' | 'playing' | 'paused' | 'ended' | 'error' | 'reconnecting';
-  volume: number;
-  muted: boolean;
-  fullscreen: boolean;
-  seekable: boolean;
-  fill: boolean;
-  speed: number;
-  position: number;
-  duration: number;
-  buffered: number;
-  retries: number;
-  width: number;
-  height: number;
-  error: string | null;
-  tracks: Track[];
-}
 export interface Queue {
   item: Entry;
   items: Entry[];
@@ -83,6 +75,16 @@ let serial = 0;
 // Survive channel changes, but not an application restart.
 let silenced = false;
 let filled = false;
+let measured = false;
+// Tracks picked by the viewer win over the preferences until the application closes.
+let heard = '';
+let read = '';
+function prefersTrack(kind: Track['kind'], lang: string, off: boolean) {
+  const code = normalize(lang);
+  if (off) read = 'no';
+  else if (code && kind === 'sub') read = playerCodes(code);
+  else if (code) heard = playerCodes(code);
+}
 const storedVolume = () => Math.min(100, Math.max(0, Number(localStorage.getItem('volume') ?? 65)));
 
 function control(session: number, action: string, value?: number) {
@@ -94,55 +96,15 @@ const keepFocus = (e: MouseEvent) => {
   e.preventDefault();
 };
 
-function Tool({
-  title,
-  children,
-  onClick,
-  disabled = false,
-  active = false,
-  className = '',
-}: {
-  title: string;
-  children: ReactNode;
-  onClick: () => void;
-  disabled?: boolean;
-  active?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      className={'tool ' + className + (active ? ' active' : '')}
-      aria-label={title}
-      data-tip={title}
-      onMouseDown={keepFocus}
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Option({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button className="option" aria-pressed={selected} onMouseDown={keepFocus} onClick={onClick}>
-      <Check size={17} aria-hidden />
-      {children}
-    </button>
-  );
-}
-
 export function Player({ account, queue, close }: Props) {
-  const [current, change] = useState(queue);
+  const [current, advance] = useState(queue);
   const [attempt, retry] = useState(0);
+  // The channel watched before this one, to jump between two of them.
+  const [previous, remember] = useState<Queue | null>(null);
+  function change(next: Queue) {
+    remember(current);
+    advance(next);
+  }
   return (
     <Playback
       key={JSON.stringify([current.item.kind, current.item.id, attempt])}
@@ -150,15 +112,16 @@ export function Player({ account, queue, close }: Props) {
       queue={current}
       close={close}
       change={change}
+      previous={previous}
       retry={(start) => {
-        change((q) => ({ ...q, start }));
+        advance((q) => ({ ...q, start }));
         retry((a) => a + 1);
       }}
     />
   );
 }
 
-type Panel = 'tracks' | 'queue' | 'settings';
+type Panel = 'tracks' | 'queue' | 'settings' | 'sources' | 'schedule';
 interface Flash {
   key: number;
   Icon: LucideIcon;
@@ -171,8 +134,13 @@ function Playback({
   queue,
   close,
   change,
+  previous,
   retry,
-}: Props & { change: (q: Queue) => void; retry: (start: number) => void }) {
+}: Props & {
+  change: (q: Queue) => void;
+  previous: Queue | null;
+  retry: (start: number) => void;
+}) {
   const { item, items, index, listing, start } = queue;
   const live = item.kind === 'live';
   const [favorite, mark] = useState(item.favorite);
@@ -180,7 +148,7 @@ function Playback({
   const [error, setError] = useState('');
   const [tip, hint] = useState('');
   const [awake, setAwake] = useState(true);
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [opened, setPanel] = useState<Panel | null>(null);
   const [drag, scrub] = useState<number | null>(null);
   const [target, aim] = useState<number | null>(null);
   const [preview, hover] = useState<number | null>(null);
@@ -188,6 +156,10 @@ function Playback({
   const [muted, setMuted] = useState(() => silenced);
   const [flash, setFlash] = useState<Flash | null>(null);
   const [dismissed, dismiss] = useState(false);
+  const [sources, offer] = useState<Entry[]>([]);
+  const [metrics, measure] = useState(() => measured);
+  const [readings, chart] = useState<Reading[]>([]);
+  const schedule = useSchedule(account, item);
   const idle = useRef(0);
   const pendingClick = useRef(0);
   const session = useRef(0);
@@ -205,13 +177,21 @@ function Playback({
   const canSeek = !!status?.seekable && ready;
   const waiting = !error && !ended && !playing && !paused;
   const finished = !!error || ended;
+  const panel = ended ? null : opened;
   const canBack = index > 0 || !!listing?.offset;
-  const canNext = index < items.length - 1 || (!!listing && items.length === listing.limit);
+  const canNext =
+    index < items.length - 1 ||
+    (!!listing &&
+      (listing.total === undefined
+        ? items.length === listing.limit
+        : listing.offset + items.length < listing.total));
   const next = item.kind === 'episode' ? items[index + 1] : undefined;
   const left = duration - position;
   const upNext = !!next && playing && duration > 120 && left < 30 && !dismissed;
   const full = !!status?.fullscreen;
   const hidden = playing && !awake && !panel && !tip && drag === null;
+  const { health, text: condition } = diagnose(status, live);
+  const source = sources[status?.source ?? 0];
 
   const sleep = useEffectEvent(() => {
     setAwake(false);
@@ -255,6 +235,19 @@ function Playback({
     setMuted(silenced);
     show(silenced ? VolumeX : Volume2, silenced ? 'Silencio' : String(volume) + '%');
     action('mute');
+  }
+  function toggleStats() {
+    wake();
+    measured = !metrics;
+    measure(measured);
+  }
+  function choose(index: number) {
+    if (index === status?.source) return;
+    update((s) => s && { ...s, source: index, state: 'reconnecting' });
+    action('source', index);
+  }
+  function goBack() {
+    if (previous && live && previous.item.kind === 'live') change(previous);
   }
   function toggleFull() {
     wake();
@@ -337,7 +330,10 @@ function Playback({
         hint('Último canal');
         return;
       }
-      select(direction > 0 ? 0 : result.items.length - 1, result.items, page);
+      select(direction > 0 ? 0 : result.items.length - 1, result.items, {
+        ...page,
+        total: result.total,
+      });
     } catch (e) {
       hint(message(e));
     }
@@ -364,6 +360,11 @@ function Playback({
         (Date.now() - aimed.current > 300 && Math.abs(s.position - target) < 3))
     )
       aim(null);
+    if (s.switches > (status?.switches ?? 0) && s.sources > 1)
+      hint(switched(s, sources[s.source]?.label ?? ''));
+    const { speed, buffer, uptime } = s.stats;
+    if (uptime && uptime !== status?.stats.uptime)
+      chart((old) => [...old.slice(-59), { speed, buffer }]);
     update(s);
   });
   useEffect(() => {
@@ -384,6 +385,7 @@ function Playback({
     let recorded: Status | null = null;
     let checkpoint = 0;
     let pollTimer = 0;
+    let listed = false;
     function persist(s: Status) {
       checkpoint = Date.now();
       void api.progress(account, item, live ? 0 : s.position, live ? 0 : s.duration).catch(() => {
@@ -408,6 +410,17 @@ function Playback({
           recorded = { ...recorded, position: recorded.duration };
           persist(recorded);
         }
+        // Files know their languages better than the catalog does.
+        if (!live && !listed && s.tracks.some((t) => t.kind === 'audio' && normalize(t.lang))) {
+          listed = true;
+          const tags = (kind: Track['kind']) =>
+            s.tracks
+              .filter((t) => t.kind === kind)
+              .map((t) => normalize(t.lang))
+              .filter(Boolean)
+              .join(',');
+          void api.saveTracks(account, item, tags('audio'), tags('sub')).catch(() => undefined);
+        }
         receive(s);
         last = s;
         if (!['error', 'ended'].includes(s.state))
@@ -421,6 +434,8 @@ function Playback({
     }
     window.addEventListener('pagehide', flush);
     const initial = window.setTimeout(() => {
+      const choice = preferences();
+      const wanted = choice.subtitles;
       const request = {
         id: account,
         kind: item.kind,
@@ -429,10 +444,15 @@ function Playback({
         volume: storedVolume(),
         muted: silenced,
         start,
+        auto: choice.auto,
+        audio: heard || playerCodes(choice.language),
+        subtitles: read || (wanted && wanted !== 'no' ? playerCodes(wanted) : wanted),
       };
-      void invoke('play', { request })
-        .then(async () => {
+      void api
+        .play(request)
+        .then(async (found) => {
           if (disposed) return;
+          offer(found);
           if (filled) await control(token, 'fill', 1);
           void poll();
         })
@@ -453,13 +473,16 @@ function Playback({
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     const vertical = k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0;
-    const focused = e.target instanceof HTMLButtonElement ? e.target : null;
-    if (k === 'tab' || k === 'enter' || (k === ' ' && focused)) {
+    const focused = e.target instanceof HTMLElement ? e.target : null;
+    if (k === 'tab' || k === 'enter' || (k === ' ' && focused instanceof HTMLButtonElement)) {
       wake();
       return;
     }
     if (panel && vertical) {
-      const options = [...(root.current?.querySelectorAll<HTMLElement>('.panel button') ?? [])];
+      const options = [
+        ...(root.current?.querySelectorAll<HTMLElement>('.panel button, .panel [role=listbox]') ??
+          []),
+      ];
       const from = focused ? options.indexOf(focused) : -1;
       options[(from + vertical + options.length) % options.length]?.focus();
     } else if (k === 'escape') {
@@ -477,7 +500,17 @@ function Playback({
     } else if (k === 'pageup' || k === 'pagedown') void step(k === 'pagedown' ? 1 : -1);
     else if (k === 'n' && canNext) void step(1);
     else if (k === 'c') toggle('tracks');
-    else return;
+    else if (k === 'i') toggleStats();
+    else if (k === 's' && sources.length > 1) toggle('sources');
+    else if (k === 'g' && schedule.list.length) toggle('schedule');
+    else if (k === 'backspace' && live) goBack();
+    else if (k === 'mediaplaypause') togglePause();
+    else if (k === 'mediastop') exit();
+    else if (k === 'mediatracknext') {
+      if (canNext) void step(1);
+    } else if (k === 'mediatrackprevious') {
+      if (canBack) void step(-1);
+    } else return;
     e.preventDefault();
   });
   useEffect(() => {
@@ -491,7 +524,8 @@ function Playback({
   }, []);
 
   const heading = item.kind === 'episode' ? (item.series ?? item.title) : item.title;
-  const caption = item.kind === 'episode' ? episodeLabel(item) : item.category;
+  const caption =
+    item.kind === 'episode' ? episodeLabel(item) : (schedule.live?.title ?? item.category);
   const percent = (n: number) => String(duration ? Math.min(100, (n * 100) / duration) : 0) + '%';
   const level = muted ? 0 : volume;
   return (
@@ -529,7 +563,15 @@ function Playback({
           <i className="ring" />
           {!started && <strong>{heading}</strong>}
           {status?.state === 'reconnecting' ? (
-            <small>Reconectando · intento {status.retries} de 3</small>
+            <small>
+              {status.sources > 1 && status.switches
+                ? 'Probando la fuente ' +
+                  String(status.source + 1) +
+                  ' de ' +
+                  String(status.sources)
+                : 'Reconectando' +
+                  (status.retries > 1 ? ' · intento ' + String(status.retries) : '')}
+            </small>
           ) : (
             !started && caption && <small>{caption}</small>
           )}
@@ -593,6 +635,37 @@ function Playback({
         </div>
       )}
 
+      {metrics && status && !finished && (
+        <StreamStats
+          status={status}
+          readings={readings}
+          health={health}
+          text={condition}
+          live={live}
+          source={source?.label}
+          close={toggleStats}
+        />
+      )}
+
+      {panel === 'sources' && (
+        <SourceList
+          sources={sources}
+          selected={status?.source ?? 0}
+          choose={choose}
+          auto={(value) => {
+            action('auto', Number(value));
+          }}
+        />
+      )}
+      {panel === 'schedule' && (
+        <Schedule
+          list={schedule.list}
+          now={schedule.now}
+          close={() => {
+            setPanel(null);
+          }}
+        />
+      )}
       {panel === 'tracks' && (
         <Tracks tracks={status?.tracks ?? []} select={action} changed={update} />
       )}
@@ -644,6 +717,8 @@ function Playback({
       )}
       {panel === 'queue' && (
         <QueuePanel
+          account={account}
+          listing={listing}
           title={live ? (listing?.category ?? '') || 'Canales' : (item.series ?? 'Episodios')}
           items={items}
           index={index}
@@ -702,6 +777,7 @@ function Playback({
               <span className="left">{duration ? time(left) : '--:--'}</span>
             </div>
           )}
+          {live && schedule.live && <Airing live={schedule.live} now={schedule.now} />}
           <div className="transport">
             <div>
               <button
@@ -789,6 +865,7 @@ function Playback({
                   {paused ? 'En pausa' : 'En directo'}
                 </span>
               )}
+              {schedule.next && <span className="following">Después: {schedule.next.title}</span>}
             </div>
             <div>
               {item.kind === 'episode' && canNext && (
@@ -796,7 +873,32 @@ function Playback({
                   <SkipForward fill="currentColor" />
                 </Tool>
               )}
-              {items.length > 1 && (
+              <Tool title={'Estado: ' + condition + ' (I)'} active={metrics} onClick={toggleStats}>
+                <HealthIcon health={health} />
+              </Tool>
+              {sources.length > 1 && (
+                <Tool
+                  title={'Fuentes (S) · ' + String(sources.length)}
+                  active={panel === 'sources'}
+                  onClick={() => {
+                    toggle('sources');
+                  }}
+                >
+                  <Layers />
+                </Tool>
+              )}
+              {!!schedule.list.length && (
+                <Tool
+                  title="Programación (G)"
+                  active={panel === 'schedule'}
+                  onClick={() => {
+                    toggle('schedule');
+                  }}
+                >
+                  <CalendarDays />
+                </Tool>
+              )}
+              {(items.length > 1 || !!listing?.offset) && (
                 <Tool
                   title={live ? 'Canales' : 'Episodios'}
                   active={panel === 'queue'}
@@ -857,6 +959,7 @@ function Tracks({
   const audio = tracks.filter((t) => t.kind === 'audio');
   const subtitles = tracks.filter((t) => t.kind === 'sub');
   function pick(kind: Track['kind'], id: number) {
+    prefersTrack(kind, tracks.find((t) => t.kind === kind && t.id === id)?.lang ?? '', id < 0);
     changed(
       (s) =>
         s && {
@@ -879,6 +982,7 @@ function Tracks({
               pick('audio', t.id);
             }}
           >
+            {normalize(t.lang) && <Flag code={normalize(t.lang)} />}
             {trackName(t, i)}
           </Option>
         ))}
@@ -901,6 +1005,7 @@ function Tracks({
               pick('sub', t.id);
             }}
           >
+            {normalize(t.lang) && <Flag code={normalize(t.lang)} />}
             {trackName(t, i)}
           </Option>
         ))}
@@ -910,16 +1015,20 @@ function Tracks({
 }
 
 function QueuePanel({
+  account,
+  listing,
   title,
   items,
   index,
   select,
   close,
 }: {
+  account: number;
+  listing: Listing | undefined;
   title: string;
   items: Entry[];
   index: number;
-  select: (i: number) => void;
+  select: (i: number, list?: Entry[], page?: Listing) => void;
   close: () => void;
 }) {
   const current: RefObject<HTMLButtonElement | null> = useRef(null);
@@ -934,39 +1043,48 @@ function QueuePanel({
           <X size={20} />
         </Tool>
       </div>
-      <div className="list">
-        {items.map((entry, i) => (
-          <button
-            key={entry.kind + entry.id}
-            ref={i === index ? current : undefined}
-            aria-current={i === index ? 'true' : undefined}
-            onMouseDown={keepFocus}
-            onClick={() => {
-              select(i);
-            }}
-          >
-            <span className={'thumbnail ' + entry.kind}>
-              <Tv size={20} aria-hidden />
-              {entry.logo && (
-                <img
-                  key={entry.logo}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  src={entry.logo}
-                  alt=""
-                  onError={(e) => {
-                    e.currentTarget.hidden = true;
-                  }}
-                />
-              )}
-            </span>
-            <span>
-              {entry.title}
-              {entry.kind === 'episode' && <small>{episodeLabel(entry, false)}</small>}
-            </span>
-          </button>
-        ))}
-      </div>
+      {listing ? (
+        <LiveQueue
+          account={account}
+          listing={listing}
+          selected={listing.offset + index}
+          select={select}
+        />
+      ) : (
+        <div className="list">
+          {items.map((entry, i) => (
+            <button
+              key={entry.kind + entry.id}
+              ref={i === index ? current : undefined}
+              aria-current={i === index ? 'true' : undefined}
+              onMouseDown={keepFocus}
+              onClick={() => {
+                select(i);
+              }}
+            >
+              <span className={'thumbnail ' + entry.kind}>
+                <Tv size={20} aria-hidden />
+                {entry.logo && (
+                  <img
+                    key={entry.logo}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    src={entry.logo}
+                    alt=""
+                    onError={(e) => {
+                      e.currentTarget.hidden = true;
+                    }}
+                  />
+                )}
+              </span>
+              <span>
+                {entry.title}
+                {entry.kind === 'episode' && <small>{episodeLabel(entry, false)}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

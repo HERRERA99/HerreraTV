@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react';
-import { ArrowRight, Plus, RefreshCw, Pencil, Trash2, Check } from 'lucide-react';
-import { api, message, sources, type Account } from './api';
+import { api, message, type Account } from './api';
+import { updateGuide } from './guide';
 import { Welcome } from './Welcome';
 import { Library } from './Library';
+import { Settings } from './Settings';
 import './library.css';
 
 const accountKey = 'selected-source';
@@ -32,7 +33,10 @@ export function App() {
     setError('');
   }
   function replace(a: Account) {
-    setAccounts((list) => [a, ...(list ?? []).filter((x) => x.id !== a.id)]);
+    setAccounts((list) => {
+      const known = list?.some((x) => x.id === a.id);
+      return known ? (list ?? []).map((x) => (x.id === a.id ? a : x)) : [...(list ?? []), a];
+    });
     update((n) => n + 1);
   }
   function save(a: Account) {
@@ -70,6 +74,21 @@ export function App() {
       alive = false;
     };
   }, []);
+  const stale = busy ? undefined : current;
+  useEffect(() => {
+    if (!stale) return;
+    let alive = true;
+    // The guide is an extra, so a provider without one is not an error here.
+    void updateGuide(stale)
+      .then((count) => (count ? api.accounts() : null))
+      .then((list) => {
+        if (alive && list) setAccounts(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [stale]);
   async function manage(a: Account, remove = false) {
     setError('');
     wait(true);
@@ -132,113 +151,15 @@ export function App() {
           onSelect={choose}
           onForm={setForm}
           manage={manage}
+          changed={() => {
+            update((n) => n + 1);
+            void api
+              .accounts()
+              .then(setAccounts)
+              .catch(() => undefined);
+          }}
         />
       }
     />
-  );
-}
-
-interface SettingsProps {
-  accounts: Account[];
-  current: Account;
-  busy: boolean;
-  onSelect: (id: number) => void;
-  onForm: (value: Account | 'new') => void;
-  manage: (a: Account, remove?: boolean) => Promise<void>;
-}
-
-function Settings({ accounts, current, busy, onSelect, onForm, manage }: SettingsProps) {
-  const [deleting, confirm] = useState<number | null>(null);
-  return (
-    <>
-      <div className="heading">
-        <h2>Mis fuentes</h2>
-        <button
-          className="primary"
-          disabled={busy}
-          onClick={() => {
-            onForm('new');
-          }}
-        >
-          <Plus />
-          Añadir fuente
-        </button>
-      </div>
-      <p>La fuente activa se actualiza al abrir la aplicación si han pasado más de 24 horas.</p>
-      {accounts.map((a) => (
-        <section className="account" key={a.id}>
-          <div className="heading">
-            <h3>{a.name}</h3>
-            {a.id === current.id ? (
-              <small>
-                <Check size={16} /> Activa
-              </small>
-            ) : (
-              <button
-                disabled={busy}
-                onClick={() => {
-                  onSelect(a.id);
-                }}
-              >
-                Usar fuente
-                <ArrowRight size={16} />
-              </button>
-            )}
-          </div>
-          <small>
-            {sources[a.kind]} · Actualizada el {new Date(a.updated * 1000).toLocaleString('es-ES')}
-          </small>
-          <p>
-            {a.live} canales · {a.movie} películas · {a.series} series
-          </p>
-          {deleting === a.id ? (
-            <>
-              <p>
-                Se eliminarán de este equipo la cuenta, el catálogo, los favoritos y el historial de
-                esta fuente.
-              </p>
-              <div className="actions">
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    confirm(null);
-                  }}
-                >
-                  Cancelar
-                </button>
-                <button className="primary" disabled={busy} onClick={() => void manage(a, true)}>
-                  Confirmar eliminación
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="actions">
-              <button disabled={busy} onClick={() => void manage(a)}>
-                <RefreshCw size={17} />
-                Actualizar
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  onForm(a);
-                }}
-              >
-                <Pencil size={17} />
-                Editar
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  confirm(a.id);
-                }}
-              >
-                <Trash2 size={17} />
-                Eliminar
-              </button>
-            </div>
-          )}
-        </section>
-      ))}
-    </>
   );
 }

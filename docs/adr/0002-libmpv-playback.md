@@ -17,8 +17,26 @@ over the picture and receives all pointer and keyboard input. It must not use
 parent's client size itself, so the page never sends coordinates.
 
 Each session has an ID, and late commands from an older one are ignored. One decoder lives at
-a time. Live sources retry three times with backoff. A movie that stops well before its
-end reports an error instead of counting as watched.
+a time. A movie that stops well before its end resumes at the same point, and reports an error
+if it never started.
+
+## Live sources
+
+Rust resolves every source of a channel and the worker owns the list. `failover.rs` decides
+when to leave a source and which one to try next. It has no I/O, so tests run it with a
+simulated clock. A single source retries with backoff. [PLY-12](../features/PLY-12-failover.md)
+lists the rules.
+
+Two properties of mpv need care. `cache-speed` keeps its last value when a connection goes
+silent, so the arrival of media is read from `demuxer-cache-time`. With the default
+`rebase-start-time`, the position stays at zero when the broadcast clock starts over, which
+looks like a freeze. Live sessions turn it off.
+
+## Reading a file
+
+`probe` opens a movie or episode without video or audio output to read its tracks, then
+closes it. It shares the decoder lock, so it never runs next to playback, and yields as soon
+as a session starts.
 
 ## Distribution
 

@@ -1,9 +1,47 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 · Local test build
 
 ### Added
 
+- Automatic change of source. Channels repeated in several qualities appear once. When the current source stops, keeps buffering or is about to run out, playback moves to the next one. The player lists the sources and explains every change.
+- Stream panel (I) with download speed, buffer, bitrate, frame rate, dropped frames, codecs, decoder and interruptions, plus a health indicator in the controls.
+- TV guide from Xtream Codes or the XMLTV address of a playlist. Channels show what is on, its progress and what follows, with a schedule in the player (G).
+- Filters by genre, language, year, rating, quality and watched state for movies and series, with six sort orders. My List and History can be filtered by type.
+- Flags for the audio and subtitle languages of movies and series. They come from the provider, from the title name or from the file itself with **Comprobar idiomas**.
+- Fuller title pages with original title, release date, people, studio, ratings, image gallery, technical sheet, season information, other versions, similar titles, trailer, IMDb and TMDB links.
+- Recommendations computed on the device: for you, because you watched, best rated and a daily selection. **Sorpréndeme** picks a title at random.
+- Watched marks for movies, episodes and seasons. Delete one item, one type or the whole history, and remove titles from Continue watching.
+- Settings for preferred language, subtitles, source switching, channel grouping and adult content, plus subscription expiry and connections in use.
+- Media keys, and Backspace to return to the previous channel.
+
+### Changed
+
+- A movie interrupted by the network resumes at the same point.
+- The player remembers the audio and subtitle language until the application closes.
+- Opening a related title keeps the previous pages, so Back returns through each of them.
+- Upgraded the local database to schema 4. Version 0.1.2 and earlier cannot open it afterwards.
+
+### Fixed
+
+- Live streams whose clock starts over, usual around adverts, were treated as frozen and reconnected.
+
+## 0.1.2 · Local test build
+
+- Home, Movies and Series show rows by category, recent additions and Continue watching, with the next episode of each series.
+- Upgraded the local database to schema 3 to store when each title was added.
+
+## 0.1.1 · Local test build
+
+- Replaced movie and series dialogs with full pages. Return from playback to the title, then back to the same catalog position.
+- Added featured titles, on-demand Xtream credits, artwork, ratings, technical data and season selection with episode progress.
+- Upgraded the local database to schema 2 to cache title metadata alongside existing accounts and activity.
+
+## 0.1.0 · Local test build
+
+### Added
+
+- Windowed channel lists with category filtering and keyboard navigation in the library and playback drawer.
 - Xtream Codes accounts and M3U playlists from a URL or a file, with encrypted local storage.
 - Live TV, movies and series library with search, categories, favorites, history and resume.
 - Embedded player with controls over the video, channel list, audio and subtitle selection,

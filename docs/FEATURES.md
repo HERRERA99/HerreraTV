@@ -20,30 +20,32 @@ See [milestones](ROADMAP.md) for order and [product constraints](SPECIFICATION.m
 - [x] SRC-01 · M3U URL import
 - [x] SRC-02 · Local M3U / M3U8 import with groups, logos and guide IDs
 - [x] SRC-05 · Manual and automatic refresh with last good snapshot
-- [ ] LIB-02 · Virtualized groups and channels with keyboard navigation · Paged, 48 per page, for now
+- [x] LIB-02 · [Virtualized channel groups, directory and playback drawer](features/LIB-02-channels.md)
 - [x] PLY-03 · Single active stream, channel changes, volume and fullscreen
-- [x] PLY-12 · Bounded reconnect, cancellation and retry
+- [x] PLY-12 · [Reconnection and automatic change of source](features/PLY-12-failover.md)
 
 ## 0.2–0.3 · Movies, series and personal library
 
-- [x] LIB-15 · Movie catalog, details and playback
-- [x] LIB-16 · Series, seasons and episode selection
+- [x] LIB-15 · Movie catalog, dedicated pages, Xtream metadata and playback
+- [x] LIB-16 · Series pages with season selection, episode metadata and resume
 - [x] PLY-05 · Seek, audio tracks and subtitles
 - [x] LIB-06 · Channel favorites and My List
-- [ ] LIB-07 · History and watched state · History done, explicit watched state pending
+- [x] LIB-07 · [History, watched state and deletion](features/LIB-05-discovery.md)
 - [x] LIB-18 · Resume, continue watching and next episode
 
 ## 0.4–0.5 · Guide and discovery
 
-- [ ] EPG-01 · XMLTV and provider guide data
-- [ ] EPG-03 · Channel mapping, grid and now/next
+- [x] EPG-01 · [XMLTV and provider guide data](features/EPG-01-guide.md)
+- [ ] EPG-03 · Channel mapping, grid and now/next · Automatic mapping, now/next and channel schedule done, grid and manual mapping pending
 - [x] LIB-04 · Cross-catalog search
-- [ ] LIB-05 · Filters, category order and visibility
+- [ ] LIB-05 · [Filters, order](features/LIB-05-discovery.md) and category visibility · Filters and order done, hiding categories pending
+- [x] LIB-19 · [Local recommendations](features/LIB-05-discovery.md)
+- [x] LIB-20 · [Audio and subtitle languages with flags](features/LIB-05-discovery.md)
 
 ## 0.6–1.0 · Desktop release
 
-- [ ] PLY-10 · Playback preferences and performance measurements
+- [x] PLY-10 · Playback preferences and [stream measurements](features/PLY-12-failover.md)
 - [ ] LIB-17 · Artwork cache and opt-in metadata enrichment
-- [ ] SRC-10 · Multiple accounts and subscription information · Accounts done, expiry and connection limits pending
+- [x] SRC-10 · Multiple accounts and subscription information
 - [ ] SYS-08 · Sanitized diagnostics and regression testing
 - [ ] SYS-10 · Verified installer, upgrades, licensing and release guide

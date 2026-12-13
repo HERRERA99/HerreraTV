@@ -2,7 +2,11 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { App } from './App';
-import { episodeLabel, resumeAt, time, trackName, type Account, type Entry } from './api';
+import { episodeLabel, resumeAt, time, type Account, type Entry, type Listing } from './api';
+import { trackName } from './labels';
+import { codes, normalize, placeName } from './languages';
+import { prefer } from './preferences';
+import { diagnose, type Status } from './stream';
 
 const entry = (value: Partial<Entry>): Entry => ({
   id: '1',
@@ -18,6 +22,13 @@ const entry = (value: Partial<Entry>): Entry => ({
   favorite: false,
   position: 0,
   duration: 0,
+  label: value.title ?? 'Abismo',
+  locale: null,
+  year: null,
+  height: null,
+  audio: [],
+  rating: null,
+  sources: 1,
   ...value,
 });
 const account: Account = {
@@ -28,6 +39,7 @@ const account: Account = {
   live: 2,
   movie: 1,
   series: 1,
+  guided: Date.now() / 1000,
 };
 const channels = [
   entry({ id: '1', kind: 'live', title: 'Uno' }),
@@ -44,7 +56,7 @@ const chapters = [1, 2].map((n) =>
     series: 'Faro',
   }),
 );
-const playing = {
+const playing: Status = {
   state: 'playing',
   volume: 65,
   muted: false,
@@ -58,37 +70,94 @@ const playing = {
   retries: 0,
   width: 1920,
   height: 1080,
-  error: null as string | null,
+  error: null,
   tracks: [
     { kind: 'audio', id: 1, lang: 'spa', title: '', selected: true },
     { kind: 'sub', id: 1, lang: 'eng', title: '', selected: false },
   ],
+  source: 0,
+  sources: 1,
+  switches: 0,
+  reason: null,
+  stats: {
+    speed: 1_250_000,
+    buffer: 12.4,
+    stored: 6_000_000,
+    received: 48_000_000,
+    videoBitrate: 4_800_000,
+    audioBitrate: 128_000,
+    video: 'h264',
+    audio: 'aac',
+    channels: 'stereo',
+    sampleRate: 48000,
+    format: 'yuv420p',
+    decoder: 'd3d11va',
+    transfer: 'bt.1886',
+    frames: 25,
+    shown: 25,
+    dropped: 0,
+    sync: 0.002,
+    pauses: 0,
+    uptime: 90,
+  },
 };
 
 type Args = Record<string, unknown>;
+const listing = (args: Args) => args.listing as Listing;
+/** Answers of the commands a test does not care about. */
+function fallback(command: string, args: Args): unknown {
+  switch (command) {
+    case 'accounts':
+      return accounts;
+    case 'browse':
+      return { items: [], total: 0, categories: [] };
+    case 'category_rows':
+      return (args.groups as unknown[]).map(() => []);
+    case 'facets':
+      return { genres: [], languages: [], years: [], heights: [], rated: false };
+    case 'subscription':
+      return { status: null, expires: null, connections: null, active: null, trial: false };
+    case 'control':
+      return args.action === 'status' ? status : null;
+    case 'clear_history':
+    case 'refresh_guide':
+      return 0;
+    case 'recommend':
+    case 'similar':
+    case 'variants':
+    case 'on_air':
+    case 'schedule':
+    case 'play':
+      return [];
+    default:
+      return null;
+  }
+}
+/** Record every call and answer it. `undefined` uses the default answer. */
+function serve(answer: (command: string, args: Args) => unknown) {
+  mockIPC((command, payload) => {
+    const args = (payload ?? {}) as Args;
+    calls.push([command, args]);
+    return answer(command, args) ?? fallback(command, args);
+  });
+}
+
 let calls: [string, Args][];
 let accounts: Account[];
-let status: typeof playing;
+let status: Status;
 const called = (name: string) => calls.filter(([c]) => c === name).map(([, args]) => args);
 const actions = () => called('control').filter((a) => a.action !== 'status');
 
 beforeEach(() => {
   localStorage.clear();
+  prefer({ language: 'es', subtitles: '', auto: true, grouped: true, safe: true });
   calls = [];
   accounts = [account];
   status = playing;
-  // jsdom does not implement modal dialogs or scrolling.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
   Element.prototype.scrollIntoView = () => undefined;
   Object.assign(globalThis, { isTauri: true });
-  mockIPC((command, payload) => {
-    const args = (payload ?? {}) as Args;
-    calls.push([command, args]);
+  serve((command, args) => {
     switch (command) {
-      case 'accounts':
-        return accounts;
       case 'connect':
         if ((args.source as { password: string }).password === 'mal')
           // Rust commands reject with stable codes instead of Error objects.
@@ -101,15 +170,50 @@ beforeEach(() => {
           movie: [entry({ position: 100, duration: 600 })],
           series: [entry({ id: '5', kind: 'series', title: 'Faro' })],
         };
-        const items = rows[String(args.kind)] ?? [];
+        const items = rows[listing(args).kind] ?? [];
         return { items, total: items.length, categories: [] };
       }
-      case 'episodes':
-        return chapters;
-      case 'control':
-        return args.action === 'status' ? status : null;
+      case 'title_info':
+        return args.kind === 'series'
+          ? {
+              item: entry({
+                id: '5',
+                kind: 'series',
+                title: 'Faro',
+                enriched: Boolean(args.refresh),
+              }),
+              episodes: args.refresh
+                ? [
+                    ...chapters,
+                    entry({
+                      ...chapters[0],
+                      id: '21',
+                      season: 2,
+                      title: 'Otro capítulo',
+                      label: '',
+                    }),
+                  ]
+                : [],
+            }
+          : {
+              item: entry({
+                position: 100,
+                duration: 600,
+                enriched: Boolean(args.refresh),
+                metadata: args.refresh
+                  ? {
+                      director: 'Eva Luna',
+                      cast: 'Inés, Luis',
+                      genre: 'Aventura',
+                      seconds: '6000',
+                      year: '2025',
+                    }
+                  : {},
+              }),
+              episodes: [],
+            };
       default:
-        return null;
+        return undefined;
     }
   });
 });
@@ -152,6 +256,287 @@ it('reloads the current section when it is selected again', async () => {
   expect(await screen.findByTitle('Abismo')).toBeInTheDocument();
 });
 
+it('windows a large live directory and opens the last channel from the keyboard', async () => {
+  serve((command, args) => {
+    if (command !== 'browse') return undefined;
+    const { kind, offset, limit } = listing(args);
+    const total = kind === 'live' ? 50000 : 0;
+    const items = Array.from({ length: Math.min(limit, total - offset) }, (_, i) => {
+      const id = String(offset + i + 1);
+      return entry({ id, kind: 'live', title: 'Canal ' + id });
+    });
+    return {
+      items,
+      total,
+      categories: Array.from({ length: 500 }, (_, i) => 'Grupo ' + String(i)),
+    };
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'En directo' }));
+  const list = await screen.findByRole('listbox', { name: 'Canales' });
+  const groups = screen.getByRole('listbox', { name: 'Categorías' });
+  expect(within(groups).getAllByRole('option').length).toBeLessThan(30);
+  expect(within(list).getAllByRole('option').length).toBeLessThan(30);
+  fireEvent.keyDown(list, { key: 'End' });
+  await within(list).findByText('Canal 50000');
+  fireEvent.keyDown(list, { key: 'Enter' });
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '50000' } });
+  });
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  await waitFor(() => {
+    expect(called('play')[1]).toMatchObject({ request: { media: '49999' } });
+  });
+});
+
+it('opens a full movie page on demand and returns to the filtered catalogue', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Películas' }));
+  const search = await screen.findByLabelText('Buscar títulos');
+  fireEvent.change(search, { target: { value: 'Abis' } });
+  fireEvent.click(await screen.findByRole('button', { name: /Abismo/ }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const page = within(screen.getByRole('main', { name: 'Abismo' }));
+  expect(await page.findByText('Eva Luna')).toBeVisible();
+  expect(page.getAllByText('1 h 40 min')[0]).toBeVisible();
+  expect(called('title_info').filter((a) => a.refresh)).toEqual([
+    { id: 7, kind: 'movie', media: '1', refresh: true },
+  ]);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.getByLabelText('Buscar títulos')).toHaveValue('Abis');
+  expect(screen.getByRole('button', { name: /Abismo/ })).toBeVisible();
+});
+
+it('shows dated titles, continues episodes and opens a whole category without losing the rails', async () => {
+  const movie = entry({ title: 'Estrella' });
+  const more = entry({ title: 'Órbita', id: '2' });
+  const chapter = entry({ ...chapters[0], position: 75, duration: 600 });
+  serve((command, args) => {
+    if (command === 'category_rows') return [[movie, more]];
+    if (command === 'recommend') return [{ kind: 'because', seed: 'Faro', items: [more] }];
+    if (command !== 'browse') return undefined;
+    const { kind } = listing(args);
+    const rows: Partial<Record<string, Entry[]>> = {
+      continue: [chapter],
+      'new-movie': [movie],
+      movie: [movie, more],
+    };
+    const items = rows[kind] ?? [];
+    return { items, total: items.length, categories: kind === 'movie' ? ['Aventura'] : [] };
+  });
+  render(<App />);
+  const rail = await screen.findByRole('region', { name: 'Películas · Aventura' });
+  expect(screen.getByRole('region', { name: 'Novedades en películas' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Continuar Faro' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Porque has visto Faro' })).toBeVisible();
+  const first = within(rail).getByTitle('Estrella');
+  first.focus();
+  fireEvent.keyDown(first, { key: 'ArrowRight' });
+  expect(within(rail).getByTitle('Órbita')).toHaveFocus();
+  fireEvent.click(within(rail).getByRole('button', { name: /Ver todo/ }));
+  await screen.findByText('2 resultados');
+  expect(called('browse').at(-1)).toMatchObject({
+    listing: { kind: 'movie', category: 'Aventura', limit: 48, filters: { safe: true } },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a las filas' }));
+  expect(rail).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Películas' }));
+  expect(await screen.findByRole('region', { name: 'Novedades' })).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Continuar viendo' })).toBeNull();
+  expect(called('category_rows')[0]).toEqual({
+    id: 7,
+    groups: [['movie', 'Aventura']],
+    safe: true,
+  });
+});
+
+it('keeps the series page visible without a modal and switches seasons inline', async () => {
+  render(<App />);
+  await card('Faro');
+  const select = await screen.findByRole('combobox', { name: 'Temporada' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.change(select, { target: { value: '2' } });
+  expect(screen.getByText('Otro capítulo')).toBeVisible();
+  expect(screen.queryByText('Capítulo 1')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Ver T2 · E1' }));
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '21' } });
+  });
+});
+
+it('chooses the most recently watched episode and works from the cached page', async () => {
+  const series = entry({ id: '5', kind: 'series', title: 'Faro', enriched: true });
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'series')
+      return { items: [series], total: 1, categories: [] };
+    if (command === 'title_info')
+      return {
+        item: series,
+        episodes: chapters.map((e, i) => ({ ...e, position: 60, duration: 600, played: i + 1 })),
+      };
+    return undefined;
+  });
+  render(<App />);
+  await card('Faro');
+  expect(await screen.findByText('Continuar T1 · E2')).toBeVisible();
+  expect(called('title_info')).toEqual([{ id: 7, kind: 'series', media: '5', refresh: false }]);
+});
+
+it('uses only local metadata for M3U movies', async () => {
+  accounts = [{ ...account, kind: 'file' }];
+  render(<App />);
+  await card('Abismo');
+  expect(await screen.findByRole('main', { name: 'Abismo' })).toBeVisible();
+  expect(called('title_info')).toEqual([{ id: 7, kind: 'movie', media: '1', refresh: false }]);
+  expect(screen.queryByLabelText('Actualizar ficha')).toBeNull();
+});
+
+it('filters and sorts a catalogue by what it contains', async () => {
+  serve((command, args) => {
+    if (command === 'facets')
+      return {
+        genres: [['ciencia-ficcion', 12]],
+        languages: [
+          ['es', 30],
+          ['en', 4],
+        ],
+        years: [
+          [2026, 3],
+          [2025, 8],
+        ],
+        heights: [
+          [2160, 2],
+          [1080, 9],
+        ],
+        rated: true,
+      };
+    return command === 'browse' && listing(args).kind === 'movie'
+      ? { items: [entry({ rating: 8.2 })], total: 1, categories: ['Estrenos'] }
+      : undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Películas' }));
+  const choose = async (label: string, value: string) =>
+    fireEvent.change(await screen.findByRole('combobox', { name: label }), { target: { value } });
+  await choose('Género', 'ciencia-ficcion');
+  await choose('Idioma', 'es');
+  await choose('Año', '2025-2025');
+  await choose('Ordenar por', 'rating');
+  await waitFor(() => {
+    expect(called('browse').at(-1)).toMatchObject({
+      listing: {
+        kind: 'movie',
+        filters: { genre: 'ciencia-ficcion', language: 'es', from: 2025, to: 2025, sort: 'rating' },
+      },
+    });
+  });
+  expect(screen.getAllByText('8,2').at(-1)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+  await waitFor(() => {
+    const last = called('browse').at(-1);
+    expect(last && listing(last).filters).toEqual({ sort: 'rating', safe: true, grouped: true });
+  });
+});
+
+it('asks before erasing the history', async () => {
+  serve((command, args) =>
+    command === 'browse' && listing(args).kind === 'recent'
+      ? { items: [entry({ played: Date.now() })], total: 1, categories: [] }
+      : undefined,
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Historial' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Borrar historial/ }));
+  expect(called('clear_history')).toEqual([]);
+  const question = screen.getByRole('alertdialog');
+  fireEvent.click(within(question).getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => {
+    expect(called('clear_history')).toEqual([{ id: 7, scope: { type: 'all' } }]);
+  });
+});
+
+it('shows what is on, the country and the sources of a channel', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  serve((command, args) => {
+    if (command === 'on_air')
+      return (args.media as string[]).map((id) => ({
+        id,
+        items: [
+          { start: now - 600, stop: now + 600, title: 'Informativo', description: null },
+          { start: now + 600, stop: now + 1200, title: 'Cine', description: null },
+        ],
+      }));
+    if (command === 'browse' && listing(args).kind === 'live')
+      return {
+        items: [entry({ kind: 'live', title: 'Uno', locale: 'ES', height: 1080, sources: 3 })],
+        total: 1,
+        categories: [],
+      };
+    return undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'En directo' }));
+  const row = within(await screen.findByRole('listbox', { name: 'Canales' }));
+  expect(await row.findByText('Informativo')).toBeVisible();
+  expect(row.getByText('3 fuentes')).toBeVisible();
+  expect(row.getByText('Full HD')).toBeVisible();
+  expect(row.getByTitle('España')).toBeVisible();
+});
+
+it('shows the languages of a movie and reads them from the file on request', async () => {
+  let metadata: Record<string, string> = { tmdb: '550' };
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'movie')
+      return { items: [entry({})], total: 1, categories: [] };
+    if (command === 'title_info')
+      return {
+        item: entry({ enriched: true, audio: ['es'], metadata }),
+        episodes: [],
+      };
+    if (command === 'probe') metadata = { ...metadata, audios: 'es,en', subs: 'fr' };
+    return undefined;
+  });
+  render(<App />);
+  await card('Abismo');
+  const audio = within(await screen.findByRole('group', { name: 'Idiomas de audio' }));
+  expect(audio.getByText('Español')).toBeVisible();
+  expect(audio.queryByText('Inglés')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Comprobar idiomas' }));
+  expect(await audio.findByText('Inglés')).toBeVisible();
+  expect(
+    within(screen.getByRole('group', { name: 'Subtítulos' })).getByText('Francés'),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Comprobar idiomas' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /TMDB/ }));
+  expect(called('open_link')).toEqual([{ id: 7, kind: 'movie', media: '1', site: 'tmdb' }]);
+});
+
+it('opens related titles and goes back through them', async () => {
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'movie')
+      return { items: [entry({})], total: 1, categories: [] };
+    if (command === 'title_info')
+      return {
+        item: entry({
+          id: String(args.media),
+          title: args.media === '1' ? 'Abismo' : 'Órbita',
+          enriched: true,
+        }),
+        episodes: [],
+      };
+    if (command === 'similar' && args.media === '1') return [entry({ id: '2', title: 'Órbita' })];
+    return undefined;
+  });
+  render(<App />);
+  await card('Abismo');
+  await card('Órbita');
+  expect(await screen.findByRole('main', { name: 'Órbita' })).toBeVisible();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(await screen.findByRole('main', { name: 'Abismo' })).toBeVisible();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('main', { name: 'Abismo' })).toBeNull();
+});
+
 describe('Player', () => {
   it('resumes a movie and maps the keyboard to playback', async () => {
     render(<App />);
@@ -174,6 +559,7 @@ describe('Player', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Reproductor' })).not.toBeInTheDocument();
     expect(called('progress').at(-1)).toMatchObject({ position: 60, duration: 600 });
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
     // Sound stays off for the rest of the session. Restore it for other tests.
     await card('Uno');
     await waitFor(() => {
@@ -193,6 +579,49 @@ describe('Player', () => {
       expect(called('play')[1]).toMatchObject({ request: { media: '2', kind: 'live' } });
     });
     expect(actions()).toContainEqual(expect.objectContaining({ action: 'stop' }));
+  });
+
+  it('explains a change of source and lets the viewer choose another', async () => {
+    const group = ['Uno FHD', 'Uno HD'].map((label, i) =>
+      entry({ id: String(i + 1), kind: 'live', title: 'Uno', label }),
+    );
+    serve((command, args) => {
+      if (command === 'play') return group;
+      return command === 'browse' && listing(args).kind === 'live'
+        ? { items: [group[0]], total: 1, categories: [] }
+        : undefined;
+    });
+    status = { ...playing, sources: 2 };
+    render(<App />);
+    await card('Uno');
+    await waitFor(() => {
+      expect(called('play')[0]).toMatchObject({ request: { auto: true, audio: 'es,spa' } });
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /^Fuentes/ }));
+    expect(screen.getByRole('button', { name: /Uno FHD/ })).toHaveAttribute('aria-pressed', 'true');
+    status = { ...status, source: 1, switches: 1, reason: 'stalled' };
+    expect(await screen.findByText(/La fuente se ha parado\. Ahora: fuente 2 de 2/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /Uno FHD/ }));
+    expect(actions()).toContainEqual(expect.objectContaining({ action: 'source', value: 0 }));
+    fireEvent.click(screen.getByRole('switch', { name: /Cambio automático/ }));
+    expect(actions()).toContainEqual(expect.objectContaining({ action: 'auto', value: 0 }));
+  });
+
+  it('measures the stream and remembers the languages of the file', async () => {
+    render(<App />);
+    await card('Abismo');
+    fireEvent.click(screen.getByText(/Continuar ·/));
+    await screen.findByText('09:00');
+    fireEvent.keyDown(window, { key: 'i' });
+    const panel = within(await screen.findByRole('region', { name: 'Estado de la emisión' }));
+    expect(panel.getByText('Reproducción estable')).toBeVisible();
+    expect(panel.getByText('1920 × 1080 · Full HD')).toBeVisible();
+    expect(panel.getByText('Tarjeta gráfica')).toBeVisible();
+    expect(panel.getByRole('img', { name: /Descarga.*10 Mb\/s/ })).toBeVisible();
+    fireEvent.keyDown(window, { key: 'i' });
+    expect(called('save_tracks')).toEqual([
+      { id: 7, kind: 'movie', media: '1', audio: 'es', subtitles: 'en' },
+    ]);
   });
 
   it('selects tracks and offers the next episode at the end', async () => {
@@ -233,4 +662,19 @@ it('formats times, episodes and languages', () => {
   const track = { kind: 'audio', id: 1, selected: true } as const;
   expect(trackName({ ...track, lang: 'ger', title: '5.1' }, 0)).toBe('Alemán · 5.1');
   expect(trackName({ ...track, lang: '', title: '' }, 1)).toBe('Pista 2');
+  expect(codes('spa, eng,es')).toEqual(['es', 'en']);
+  expect([normalize('cat'), placeName('ca'), placeName('ES')]).toEqual(['ca', 'Catalán', 'España']);
+});
+
+it('tells a healthy stream from one about to stop', () => {
+  const read = (stats: Partial<Status['stats']>, state: Status['state'] = 'playing') =>
+    diagnose({ ...playing, state, stats: { ...playing.stats, ...stats } }, true).health;
+  expect(read({})).toBe('good');
+  // A full buffer pauses the download. That is not a problem.
+  expect(read({ speed: 0, buffer: 20 })).toBe('good');
+  expect(read({ speed: 100_000, buffer: 3 })).toBe('fair');
+  expect(read({ buffer: 0.4 })).toBe('poor');
+  expect(read({ pauses: 3 })).toBe('poor');
+  expect(read({}, 'reconnecting')).toBe('poor');
+  expect(diagnose(null, true).health).toBe('unknown');
 });

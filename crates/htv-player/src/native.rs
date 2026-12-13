@@ -52,12 +52,11 @@ pub(super) struct Native {
 }
 
 impl Native {
+    /// Without a parent window the client only reads the file, with no picture or sound.
     pub(super) fn open(
-        parent: isize,
+        parent: Option<isize>,
         source: &str,
-        start: f64,
-        volume: f64,
-        muted: bool,
+        options: &[(&str, &str)],
     ) -> Result<Self> {
         // SAFETY: pinned x64 mpv client ABI, absolute local library. Resolve every
         // symbol before creating handles and retain the module until after teardown.
@@ -79,7 +78,7 @@ impl Native {
                 unsafe extern "C" fn(Handle, *const c_char, *const c_char) -> i32
             );
             let mut player = Self {
-                parent: parent as Handle,
+                parent: parent.unwrap_or_default() as Handle,
                 surface: ptr::null_mut(),
                 client: ptr::null_mut(),
                 destroy: sym!(b"mpv_terminate_destroy", unsafe extern "C" fn(Handle)),
@@ -93,48 +92,50 @@ impl Native {
                 _library: library,
                 size: (0, 0),
             };
-            player.surface = CreateWindowExW(
-                WS_EX_NOACTIVATE,
-                windows_sys::w!("STATIC"),
-                ptr::null(),
-                // No WS_CLIPSIBLINGS: it would clip the video away under the webview.
-                WS_CHILD | WS_CLIPCHILDREN | WS_DISABLED,
-                0,
-                0,
-                1,
-                1,
-                player.parent,
-                ptr::null_mut(),
-                ptr::null_mut(),
-                ptr::null(),
-            );
-            if player.surface.is_null() {
-                return Err("window");
+            if parent.is_some() {
+                player.surface = CreateWindowExW(
+                    WS_EX_NOACTIVATE,
+                    windows_sys::w!("STATIC"),
+                    ptr::null(),
+                    // No WS_CLIPSIBLINGS: it would clip the video away under the webview.
+                    WS_CHILD | WS_CLIPCHILDREN | WS_DISABLED,
+                    0,
+                    0,
+                    1,
+                    1,
+                    player.parent,
+                    ptr::null_mut(),
+                    ptr::null_mut(),
+                    ptr::null(),
+                );
+                if player.surface.is_null() {
+                    return Err("window");
+                }
+                player.pump()?;
             }
-            player.pump()?;
             player.client = create();
             if player.client.is_null() {
                 return Err(FAILED);
             }
             let wid = (player.surface as isize).to_string();
-            let start = start.to_string();
-            let level = volume.to_string();
-            for (key, value) in [
-                ("wid", wid.as_str()),
+            let output: &[(&str, &str)] = if parent.is_some() {
+                &[
+                    ("wid", &wid),
+                    ("vo", "gpu-next"),
+                    ("gpu-api", "d3d11"),
+                    ("hwdec", "auto-safe"),
+                ]
+            } else {
+                &[("vo", "null"), ("ao", "null"), ("pause", "yes")]
+            };
+            let common = [
                 ("config", "no"),
                 ("load-scripts", "no"),
                 ("input-default-bindings", "no"),
                 ("ytdl", "no"),
                 ("terminal", "no"),
-                ("vo", "gpu-next"),
-                ("gpu-api", "d3d11"),
-                ("hwdec", "auto-safe"),
-                ("start", start.as_str()),
-                ("volume", level.as_str()),
-                ("mute", if muted { "yes" } else { "no" }),
                 ("osc", "no"),
                 ("osd-level", "0"),
-                ("network-timeout", "8"),
                 ("tls-verify", "yes"),
                 (
                     "user-agent",
@@ -142,7 +143,8 @@ impl Native {
                 ),
                 ("title", "HerreraTV"),
                 ("audio-client-name", "HerreraTV"),
-            ] {
+            ];
+            for (key, value) in common.iter().chain(output).chain(options) {
                 if set(
                     player.client,
                     string(key)?.as_ptr(),
@@ -190,24 +192,27 @@ impl Native {
         }
     }
 
-    pub(super) fn end_reason(&self) -> Option<i32> {
+    /// Drain pending events. Returns why the file ended and whether one finished loading.
+    pub(super) fn events(&self) -> (Option<i32>, bool) {
+        let mut loaded = false;
         // SAFETY: mpv event and payload remain valid until the next wait_event.
         // END_FILE's first member is mpv_end_file_reason (32-bit C enum).
         unsafe {
             while let Some(event) = (self.wait)(self.client, 0.).as_ref() {
                 match event.id {
                     0 => break,
+                    8 => loaded = true,
                     7 if !event.data.is_null() => {
                         let reason = *event.data.cast::<i32>();
                         if reason != 5 {
-                            return Some(reason);
+                            return (Some(reason), loaded);
                         } // Ignore internal playlist redirects.
                     }
                     _ => {}
                 }
             }
         }
-        None
+        (None, loaded)
     }
 
     /// Fill the parent's client area, behind the transparent webview that draws the controls.

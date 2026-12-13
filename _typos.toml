@@ -9,6 +9,8 @@ extend-exclude = [
   "vendor/**",
   "apps/desktop/src-tauri/icons/**",
   "apps/desktop/src-tauri/gen/**",
+  # Language, country and genre names in seven languages
+  "crates/htv-core/src/naming.rs",
 ]
 
 [default.extend-words]
@@ -23,5 +25,15 @@ Historial = "Historial"
 Mis = "Mis"
 curso = "curso"
 termine = "termine"
-# ISO 639-2 code for French
+momento = "momento"
+hace = "hace"
+versiones = "versiones"
+programas = "programas"
+Programa = "Programa"
+# Programmes of the synthetic provider
+Informativo = "Informativo"
+Sur = "Sur"
+Documentaire = "Documentaire"
+# ISO 639-2 codes for French and Thai
 fre = "fre"
+tha = "tha"
