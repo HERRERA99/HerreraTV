@@ -1,33 +1,29 @@
-# ADR-0002: libmpv for desktop playback
+# ADR-0002 · Windows playback
 
-- **Status:** Accepted (pending Phase 0 spike results) — platform scope amended by [ADR-0006](0006-windows-only.md): the spike and fallback now target Windows/WebView2 only
-- **Date:** 2026-12-09
+Accepted for the prototype · 2026-12-13
 
-## Context
+Proceed with libmpv for the first desktop source flows. [PLY-01](../features/PLY-01-windows-video.md)
+demonstrated both local MP4 and live HLS inside the Tauri window on Windows 11.
 
-Requirements: the least possible loss of image quality, support for virtually every
-streaming format (HLS, MPEG-TS, DASH, RTMP, RTSP, MKV…), and the same behaviour on Windows,
-macOS and Linux. Browser playback (hls.js / mpegts.js) is limited by CORS, by the codecs each
-webview supports and by its scaling quality.
+## Boundary
 
-## Decision
+A worker thread in `htv-player` owns a disabled Win32 child surface, the mpv client and their
+teardown. It passes the HWND to mpv through `wid` and selects gpu-next, D3D11 and automatic
+safe hardware decoding. Frame data and media URLs never cross IPC.
 
-Use **libmpv** for all desktop playback, embedded in the app window with the React UI drawn
-on top (transparent webview over the native video surface).
+The surface fills the window **behind** a transparent WebView2, so React draws every control
+over the picture and receives all pointer and keyboard input. It must not use
+`WS_CLIPSIBLINGS`, which clips the video away under the webview. The worker follows the
+parent's client size itself, so the page never sends coordinates.
 
-## Alternatives considered
+Each session has an ID, and late commands from an older one are ignored. One decoder lives at
+a time. Live sources retry three times with backoff. A movie that stops well before its
+end reports an error instead of counting as watched.
 
-- **Web player (hls.js, mpegts.js):** simplest, but fails on CORS, RTMP/RTSP, some codecs,
-  and offers worse scaling.
-- **Hybrid web + external mpv:** good compatibility but a broken experience (separate window).
-- **GStreamer:** capable, but heavier to bundle and with less consistent HLS behaviour.
-- **libVLC:** comparable, but mpv offers better scaling filters, shaders and scripting.
+## Distribution
 
-## Consequences
-
-- Best quality and compatibility; no CORS issues for desktop playback; timeshift, shaders,
-  loudness normalization and screenshots come from mpv features.
-- Embedding under a transparent webview is the main technical risk. Phase 0 includes a spike
-  on all three OS. Fallback: libmpv render API (OpenGL) into a native child surface kept in
-  sync with the UI layout.
-- libmpv must be bundled per OS; GPL licensing applies (see ADR-0004).
+`scripts/prepare-player.ps1` pins a third-party x64 development archive and verifies its
+SHA-256. `pnpm build` bundles that DLL in the local installer. CI installers do not include
+it and cannot play. Before publishing a release, review the exact mpv and FFmpeg build
+options, include notices and corresponding sources as required, and test the installer and
+software fallback on a clean machine. See [ADR-0004](0004-license-gpl3.md).

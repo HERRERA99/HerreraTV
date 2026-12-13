@@ -2,7 +2,7 @@
 # Run locally with `pnpm rust:deny` (or `cargo deny check`).
 
 [graph]
-# HerreraTV ships for Windows only (ADR-0006); the portable crates are also built on Linux.
+# Desktop targets Windows (ADR-0006); the portable crates are also built on Linux.
 targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 all-features = true
 

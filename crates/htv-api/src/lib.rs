@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Application layer of HerreraTV: the commands, queries and events every client uses
-//! (desktop UI, phone remote, Telegram bot). See ADR-0008.
+//! Portable application commands and queries. See ADR-0008.
 
 use serde::Serialize;
 

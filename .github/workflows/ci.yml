@@ -43,8 +43,7 @@ jobs:
         run: cargo doc --workspace --no-deps --locked
 
   portable:
-    # The portable crates must stay free of Windows-only code (ADR-0006), so headless mode
-    # and future clients can reuse them.
+    # The portable crates must stay free of Windows-only code (ADR-0006).
     name: Portable crates (Linux)
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +57,7 @@ jobs:
       - name: Clippy and test portable crates
         shell: bash
         run: |
-          crates="-p htv-core -p htv-api -p htv-hub -p htv-server -p htv-cast"
+          crates="-p htv-core -p htv-api"
           cargo clippy $crates --all-targets --locked -- -D warnings
           cargo test $crates --locked
 

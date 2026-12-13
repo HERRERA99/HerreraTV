@@ -1,27 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//! Desktop entry point. Provider secrets and native playback remain on the Rust side.
+#[cfg(windows)]
+mod catalog;
+#[cfg(windows)]
+mod player;
+#[cfg(windows)]
+mod storage;
 
-//! HerreraTV desktop shell: Tauri setup and the IPC adapter over `htv-api`.
-//!
-//! The UI never calls the core directly: every command here is a thin wrapper around an
-//! `htv-api` command or query (ADR-0008).
-
-/// Tauri IPC adapter: one command per `htv-api` operation.
-mod commands {
-    /// Returns the application name and version.
-    #[tauri::command]
-    pub(crate) fn app_info() -> htv_api::AppInfo {
-        htv_api::app_info()
-    }
+#[tauri::command]
+fn app_info() -> htv_api::AppInfo {
+    htv_api::app_info()
 }
 
 /// Builds and runs the desktop application.
 pub fn run() {
-    let result = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![commands::app_info])
-        .run(tauri::generate_context!());
-
-    if let Err(error) = result {
-        // Logging (SYS-08) is not set up yet; stderr is the only channel available.
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder
+        .setup(|app| {
+            use tauri::Manager;
+            let path = app.path().app_local_data_dir()?.join("library.sqlite3");
+            // Video is drawn by a native surface behind the page. The page paints its own
+            // background everywhere except in the player.
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
+            }
+            app.manage(catalog::Library::new(&path));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            catalog::accounts,
+            catalog::connect,
+            catalog::pick_playlist,
+            catalog::remove,
+            catalog::browse,
+            catalog::episodes,
+            catalog::favorite,
+            catalog::progress,
+            catalog::play,
+            player::control
+        ])
+        .on_window_event(|_, event| {
+            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                player::stop();
+            }
+        });
+    #[cfg(not(windows))]
+    let builder = builder.invoke_handler(tauri::generate_handler![app_info]);
+    if let Err(error) = builder.run(tauri::generate_context!()) {
         #[allow(clippy::print_stderr)]
         {
             eprintln!("HerreraTV failed to start: {error}");

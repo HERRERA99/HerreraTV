@@ -1,30 +1,11 @@
-# ADR-0001: Tauri 2 + React + Rust workspace
+# ADR-0001 · Desktop stack
 
-- **Status:** Accepted — platform scope amended by [ADR-0006](0006-windows-only.md) (Windows only)
-- **Date:** 2026-12-09
+Accepted · Revised 2026-12-13
 
-## Context
+Use Tauri 2 and WebView2 for the Windows shell. React, TypeScript and Vite handle
+navigation, keyboard focus and browsing. Rust handles domain rules, persistence and
+native integration. This keeps provider credentials and large catalog processing
+out of the rendered UI. Send paged results across the [IPC boundary](0008-local-api.md).
 
-HerreraTV needs a rich Netflix-style UI, must run on Windows, macOS and Linux, and its core
-logic (parsing, storage, DLNA, servers) should be fast, safe and reusable by future clients
-(CLI, Android TV). The mobile web remote should share UI code with the desktop app.
-
-## Decision
-
-- Core logic in a **Rust Cargo workspace** of focused crates (`htv-core`, `htv-player`,
-  `htv-server`, `htv-cast`, `htv-plugins`). `htv-core` has no UI or server dependencies.
-- Desktop shell with **Tauri 2**.
-- UI in **React + TypeScript + Vite**, reused by the mobile web remote.
-
-## Alternatives considered
-
-- **egui / iced / Slint (pure Rust UI):** smaller ecosystem for carousels, animations and
-  focus navigation; harder to reach a polished streaming-app look; no reuse on the web.
-- **Electron:** larger bundles and memory use; core would still need Rust or native addons.
-- **Svelte / Vue:** viable, but React has the largest ecosystem for this kind of UI.
-
-## Consequences
-
-- Clear boundary between UI (TypeScript) and logic (Rust) via typed Tauri commands.
-- Three webview engines (WebView2, WKWebView, WebKitGTK) must be tested.
-- Contributors need both Rust and Node toolchains.
+The cost is maintaining two toolchains and validating composition of native video with
+the WebView. [PLY-01](../features/PLY-01-windows-video.md) tests that risk first.

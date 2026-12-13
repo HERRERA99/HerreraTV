@@ -1,206 +1,49 @@
-# HerreraTV — Feature Tracker
+# HerreraTV feature tracker
 
-Source of truth for what is done. Feature IDs and descriptions are defined in
-[SPECIFICATION.md §6](SPECIFICATION.md#6-functional-specification).
+Only checked items are implemented. Use a [feature card](features/_TEMPLATE.md) to define
+acceptance tests before starting a feature. Update this list in the completing PR.
+See [milestones](ROADMAP.md) for order and [product constraints](SPECIFICATION.md) for scope.
 
-**How to use**
+## 0.0 · Foundation
 
-- Before starting a feature, write its **feature card** in [features/](features/) from
-  [the template](features/_TEMPLATE.md), and link it next to the feature below.
-- Tick a box (`- [x]`) in the same PR that completes the feature, and link the PR.
-- Reference the ID in commits and PRs, e.g. `feat(core): parse #EXTVLCOPT options (SRC-06)`.
-- A feature is done only when:
-  - it is implemented, tested, documented and translated;
-  - it meets its card's acceptance criteria;
-  - it stays within the resource budgets
-    ([SPECIFICATION.md §8.1](SPECIFICATION.md#81-resource-budgets)).
+- [x] Windows Tauri shell, React view and `app_info` IPC
+- [x] Desktop workspace, portable Rust checks, Windows installer workflow
+- [x] Red and black visual foundation and Windows icons
+- [x] Synthetic Xtream provider, MP4, MKV and rolling HLS fixtures
+- [ ] PLY-01 · [Validate embedded libmpv](features/PLY-01-windows-video.md) · Initial go, extended checks pending
 
-**Legend:** `- [ ]` not started · `- [ ] 🚧` in progress · `- [x]` done · 📄 card written
+## 0.1 · Live TV
 
----
+- [x] SYS-01 · SQLite migrations and transactional catalog snapshots
+- [x] SRC-08 · OS credential store and redacted errors
+- [x] SRC-07 · Xtream sign-in and live catalog
+- [x] SRC-01 · M3U URL import
+- [x] SRC-02 · Local M3U / M3U8 import with groups, logos and guide IDs
+- [x] SRC-05 · Manual and automatic refresh with last good snapshot
+- [ ] LIB-02 · Virtualized groups and channels with keyboard navigation · Paged, 48 per page, for now
+- [x] PLY-03 · Single active stream, channel changes, volume and fullscreen
+- [x] PLY-12 · Bounded reconnect, cancellation and retry
 
-## Progress
+## 0.2–0.3 · Movies, series and personal library
 
-| Phase | Version | Goal | Done |
-|---|---|---|---|
-| 0 | — | Foundations | 3 / 6 |
-| 1 | v0.1 | Usable base on PC (MVP) | 0 / 28 |
-| 2 | v0.2 | TV, stable | 0 / 12 |
-| 3 | v0.3 | Phone remote | 0 / 6 |
-| 4 | v0.4 | Guide | 0 / 9 |
-| 5 | v0.5 | Recording | 0 / 7 |
-| 6 | v0.6 | Player+ | 0 / 13 |
-| 7 | v0.7 | Movies & series | 0 / 7 |
-| 8 | v0.8 | Smart & polish | 0 / 18 |
-| 9 | v1.0 | Complete & stable PC app | 0 / 4 |
-| 10 | v1.1 | Home server & Telegram | 0 / 5 |
+- [x] LIB-15 · Movie catalog, details and playback
+- [x] LIB-16 · Series, seasons and episode selection
+- [x] PLY-05 · Seek, audio tracks and subtitles
+- [x] LIB-06 · Channel favorites and My List
+- [ ] LIB-07 · History and watched state · History done, explicit watched state pending
+- [x] LIB-18 · Resume, continue watching and next episode
 
----
+## 0.4–0.5 · Guide and discovery
 
-## Phase 0 — Foundations
+- [ ] EPG-01 · XMLTV and provider guide data
+- [ ] EPG-03 · Channel mapping, grid and now/next
+- [x] LIB-04 · Cross-catalog search
+- [ ] LIB-05 · Filters, category order and visibility
 
-- [x] Repository setup: license, docs, templates, community files
-- [x] Cargo + pnpm workspace skeleton (`crates/*`, `apps/desktop`, `web/remote`)
-- [x] CI: fmt, clippy, tests, lint, typecheck on Windows; portable crates checked on Linux
-- [ ] **Spike A:** libmpv in a native window behind a transparent Tauri (WebView2) window
-- [ ] **Spike B:** libmpv render API (D3D11) composited under the webview; pick one and
-      record it in an ADR
-- [ ] Resource baseline measured for every state in the budget table (§8.1)
+## 0.6–1.0 · Desktop release
 
-## Phase 1 — Usable base on PC (v0.1) · MVP
-
-**Sources**
-- [ ] SRC-01 — M3U by URL
-- [ ] SRC-02 — M3U from file
-- [ ] SRC-03 — Manual channels
-- [ ] SRC-04 — Local snapshots
-- [ ] SRC-06 — Extended M3U attributes
-- [ ] SRC-09 — Export M3U
-
-**Library**
-- [ ] LIB-01 — Netflix-style home
-- [ ] LIB-02 — Rows (favorites, categories, countries)
-- [ ] LIB-04 — Search
-- [ ] LIB-05 — Filters
-- [ ] LIB-06 — Favorites
-- [ ] LIB-07 — History
-
-**Player**
-- [ ] PLY-01 — Embedded libmpv
-- [ ] PLY-02 — Quality pipeline (d3d11va, gpu-next, scaling, display sync)
-- [ ] PLY-03 — Zapping
-- [ ] PLY-04 — Channel side list
-- [ ] PLY-05 — Tracks & variants
-- [ ] PLY-19 — Playback profiles (Efficiency / Balanced / Max quality) 📄 [card](features/PLY-19-playback-profiles.md)
-
-**API / UX / System / Health**
-- [ ] NET-01 — Application layer (`htv-api`, Tauri IPC adapter)
-- [ ] UX-01 — Keyboard navigation
-- [ ] UX-03 — i18n (es, en)
-- [ ] UX-08 — Idle UI during full-screen playback
-- [ ] SYS-01 — SQLite storage & migrations
-- [ ] SYS-02 — Settings screen
-- [ ] SYS-08 — Logs & diagnostics export
-- [ ] SYS-10 — Windows installer
-- [ ] HLT-01 — Channel checker (basic)
-- [ ] HLT-04 — Resource monitor
-
-## Phase 2 — TV, stable (v0.2)
-
-- [ ] HUB-01 — Shared upstream 📄 [card](features/HUB-01-shared-upstream.md)
-- [ ] HUB-02 — Stable outputs (reconnect/failover without dropping consumers)
-- [ ] HUB-03 — Connection budget per source
-- [ ] HUB-04 — Hub status
-- [ ] TV-01 — Renderer discovery
-- [ ] TV-02 — Send to TV
-- [ ] TV-03 — Remux proxy
-- [ ] TV-04 — TV control (volume, pause)
-- [ ] TV-05 — DLNA media server
-- [ ] TV-06 — Renderer profiles (VIDAA, DLNA headers)
-- [ ] TV-07 — TV session watchdog
-- [ ] SYS-03 — Tray & background mode (webview destroyed)
-
-## Phase 3 — Phone remote (v0.3)
-
-- [ ] NET-02 — Local web server & API v1
-- [ ] NET-03 — Pairing with scoped tokens
-- [ ] NET-04 — Phone remote
-- [ ] NET-05 — Watch on phone (LAN)
-- [ ] NET-06 — Installable remote (PWA)
-- [ ] LIB-08 — Channel numbers
-
-## Phase 4 — Guide (v0.4)
-
-- [ ] EPG-01 — XMLTV sources
-- [ ] EPG-02 — Channel matching
-- [ ] EPG-03 — Grid guide
-- [ ] EPG-04 — Now/next on cards
-- [ ] EPG-05 — EPG search
-- [ ] EPG-06 — Reminders
-- [ ] LIB-11 — "Starting now" row
-- [ ] PLY-06 — Mini-guide OSD
-- [ ] UX-07 — Notifications
-
-## Phase 5 — Recording (v0.5)
-
-- [ ] REC-01 — Record now
-- [ ] REC-02 — Scheduled recording
-- [ ] REC-03 — Recordings manager
-- [ ] REC-04 — Retention & disk space
-- [ ] REC-05 — Storage location
-- [ ] PLY-15 — Timeshift
-- [ ] PLY-11 — Screenshots & clips
-
-## Phase 6 — Player+ (v0.6)
-
-- [ ] PLY-07 — Sleep timer
-- [ ] PLY-08 — Loudness normalization
-- [ ] PLY-09 — Enhanced upscaling
-- [ ] PLY-10 — Per-channel settings
-- [ ] PLY-12 — Automatic failover
-- [ ] PLY-13 — Picture-in-Picture
-- [ ] PLY-14 — Multiview
-- [ ] PLY-16 — Cinema mode
-- [ ] PLY-17 — Refresh-rate switching
-- [ ] PLY-18 — HDR
-- [ ] PLY-20 — Media keys (SMTC)
-- [ ] SRC-11 — Duplicates & backup streams
-- [ ] SRC-12 — Channel editor
-
-## Phase 7 — Movies & series (v0.7)
-
-- [ ] SRC-07 — Xtream Codes
-- [ ] SRC-08 — Secure credentials (Credential Manager)
-- [ ] LIB-15 — Movies
-- [ ] LIB-16 — Series
-- [ ] LIB-17 — TMDB metadata
-- [ ] LIB-18 — Continue watching VOD & next episode
-- [ ] EPG-07 — Xtream EPG
-
-## Phase 8 — Smart & polish (v0.8)
-
-- [ ] SRC-05 — Auto refresh
-- [ ] SRC-10 — Presets
-- [ ] SRC-13 — Smart lists
-- [ ] SRC-14 — Auto logos & categories
-- [ ] LIB-03 — Live preview
-- [ ] LIB-09 — Quality badges
-- [ ] LIB-10 — Live thumbnails
-- [ ] LIB-12 — "Live sports" row
-- [ ] LIB-13 — Recommendations
-- [ ] LIB-14 — Radio
-- [ ] HLT-02 — Health dashboard
-- [ ] HLT-03 — Diagnostics
-- [ ] UX-02 — Gamepad
-- [ ] UX-04 — Intro animation
-- [ ] UX-05 — Ambient colors
-- [ ] UX-06 — Accessibility
-- [ ] SYS-06 — Automatic backups
-- [ ] SYS-07 — Auto-update
-
-## Phase 9 — Complete & stable PC app (v1.0)
-
-- [ ] Security review of the local server, API and hub
-- [ ] Resource budgets verified on the reference PC for every state
-- [ ] Accessibility audit
-- [ ] User guide
-
-## Phase 10 — Home server & Telegram (v1.1)
-
-- [ ] SRV-01 — Headless mode (Windows service)
-- [ ] SRV-02 — Remote access via VPN
-- [ ] SRV-03 — Adaptive remote quality (hardware transcoding)
-- [ ] SRV-04 — Telegram bot
-- [ ] SRV-05 — Telegram Mini App (optional)
-
-## Backlog (unscheduled)
-
-- [ ] PRF-01 — Profile picker
-- [ ] PRF-02 — Per-profile data
-- [ ] PRF-03 — Optional PIN
-- [ ] PRF-04 — Kids profile
-- [ ] PRF-05 — Per-profile sources
-- [ ] SYS-04 — Discord presence
-- [ ] SYS-05 — Wrapped
-- [ ] SYS-09 — WASM plugins
-- [ ] MOB-01 — Native mobile app (after v1.0; technology decided by ADR)
+- [ ] PLY-10 · Playback preferences and performance measurements
+- [ ] LIB-17 · Artwork cache and opt-in metadata enrichment
+- [ ] SRC-10 · Multiple accounts and subscription information · Accounts done, expiry and connection limits pending
+- [ ] SYS-08 · Sanitized diagnostics and regression testing
+- [ ] SYS-10 · Verified installer, upgrades, licensing and release guide

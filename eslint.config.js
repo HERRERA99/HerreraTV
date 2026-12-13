@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/target/**',
+      'vendor/**',
       'apps/desktop/src-tauri/**',
       '*.config.js',
     ],
@@ -28,6 +29,7 @@ export default tseslint.config(
       },
     },
   },
+  { ...tseslint.configs.disableTypeChecked, files: ['scripts/*.mjs'] },
   {
     files: ['**/*.{ts,tsx}'],
     plugins: {

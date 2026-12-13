@@ -4,7 +4,7 @@
 
 ## Related
 
-- Feature ID(s): <!-- e.g. SRC-06 -->
+- Feature ID(s): <!-- e.g. SRC-01 -->
 - Closes #<!-- issue number -->
 
 ## Type of change
@@ -17,7 +17,7 @@
 
 ## How was it tested?
 
-<!-- Unit tests, manual steps, Windows version, GPU, TV model for DLNA changes… -->
+<!-- Unit tests, manual steps, Windows version, GPU… -->
 
 ## Checklist
 
@@ -26,7 +26,7 @@
 - [ ] New user-facing strings are translated (es, en)
 - [ ] Works with keyboard navigation
 - [ ] Feature card's acceptance criteria met (link the card)
-- [ ] Within the resource budgets (SPECIFICATION §8.1), checked with the resource monitor
+- [ ] Measured performance impact where applicable (docs/SPECIFICATION.md)
 - [ ] Docs updated (spec, ADR, user docs) if needed
 - [ ] [FEATURES.md](../docs/FEATURES.md) and [CHANGELOG.md](../CHANGELOG.md) updated if needed
 - [ ] No private playlist URLs, credentials or copyrighted content included
