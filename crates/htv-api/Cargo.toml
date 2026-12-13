@@ -1,6 +1,6 @@
 [package]
 name = "htv-api"
-description = "Application layer of HerreraTV: the commands, queries and events every client uses (desktop UI, phone remote, Telegram bot)."
+description = "Portable commands and queries for HerreraTV Desktop."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

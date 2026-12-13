@@ -3,6 +3,7 @@
 LICENSE
 
 # Generated or third-party
+vendor/
 pnpm-lock.yaml
 Cargo.lock
 **/target/

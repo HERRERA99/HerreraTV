@@ -57,22 +57,14 @@ body:
         - Sources / playlists
         - Library / UI
         - Player
-        - Stream hub
-        - TV / DLNA
-        - EPG
-        - Recording
-        - Mobile / remote / API
-        - Home server / Telegram
+        - Live TV / EPG
+        - Movies / series
+        - History / progress
         - Performance / resource use
         - Other
-  - type: input
-    id: tv
-    attributes:
-      label: TV model (DLNA issues only)
-      placeholder: Brand, model and TV system (e.g. Toshiba, VIDAA)
   - type: textarea
     id: logs
     attributes:
       label: Logs
-      description: Settings → Diagnostics → Export. Remove any private URLs or credentials.
+      description: Remove any private URLs or credentials.
       render: text

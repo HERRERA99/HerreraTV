@@ -1,0 +1,355 @@
+.shell {
+  display: grid;
+  grid-template-columns: clamp(187px, 17vw, 265px) minmax(0, 1fr);
+  height: 100dvh;
+}
+aside {
+  background: #0e0e10;
+  display: flex;
+  flex-direction: column;
+  padding: 4vh 1.15vw 20px;
+  border-right: 1px solid #ffffff0d;
+  overflow: auto;
+}
+aside h1 {
+  padding-left: 0.6vw;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 5vh 0 2vh;
+}
+nav button,
+.profile {
+  justify-content: flex-start;
+  background: none;
+  padding: 12px 14px;
+  gap: 14px;
+  color: #c3c3c6;
+  font-weight: 500;
+}
+nav button:nth-child(5) {
+  margin-top: 2vh;
+}
+nav button[aria-current] {
+  color: white;
+  background: #2c1115;
+  box-shadow: inset 3px 0 var(--accent);
+}
+nav button[aria-current] svg {
+  color: #ff3340;
+}
+.profile {
+  margin-top: auto;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 6px;
+  text-align: left;
+  color: white;
+}
+.profile b {
+  background: #382126;
+  color: #ff7780;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.profile span,
+.card strong,
+.card small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shell main {
+  overflow: auto;
+  scrollbar-width: thin;
+  --gutter: 3.3vw;
+}
+.hero {
+  padding: clamp(46px, 8vh, 118px) var(--gutter);
+  min-height: 44vh;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 86% 30%, #541520, transparent 70%);
+}
+.hero img {
+  height: 100%;
+  width: 58%;
+  object-fit: cover;
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: -2;
+}
+.hero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, #090909, transparent 30%),
+    linear-gradient(90deg, #090909 0%, #090909 42%, #09090960 78%, transparent);
+  z-index: -1;
+}
+.hero h2,
+.hero p,
+.detail p {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.hero h2 {
+  font-size: clamp(40px, 4.4vw, 82px);
+  max-width: 76%;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  margin: 13px 0;
+  padding-bottom: 0.12em;
+}
+.hero p {
+  width: 40vw;
+}
+.hero .actions button {
+  padding: 12px 22px;
+}
+.rows,
+.page {
+  padding: 0 var(--gutter) 40px;
+}
+h3 {
+  margin: 20px 0 16px;
+  font-size: clamp(20px, 1.7vw, 32px);
+  letter-spacing: -0.03em;
+}
+.plain {
+  background: none;
+  color: #c3c3ca;
+  font-size: 14px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 22px 1.2vw;
+  margin-bottom: 16px;
+}
+.card {
+  display: block;
+  text-align: left;
+  background: none;
+  padding: 0;
+}
+.card:hover {
+  background: none;
+}
+.poster {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  position: relative;
+  gap: 12px;
+  text-align: center;
+  aspect-ratio: 2/3;
+  background: radial-gradient(ellipse at 0% 10%, #4a242c, transparent 80%), #171719;
+  color: #feebee;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.poster b {
+  max-width: 16ch;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.poster.live,
+.channels .poster {
+  aspect-ratio: 1.62;
+  background: linear-gradient(150deg, #272729, #171719);
+  gap: 5px;
+}
+.poster.live b {
+  display: none;
+}
+.poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster.live img {
+  object-fit: contain;
+  padding: 13%;
+}
+.marked {
+  position: absolute;
+  right: 6px;
+  top: 8px;
+  filter: drop-shadow(0 1px 5px #111);
+}
+.card:hover .poster {
+  box-shadow: 0 0 0 2px white;
+}
+.track {
+  background: #ffffff50;
+  height: 4px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+.track div {
+  height: 100%;
+  background: var(--accent);
+}
+.card strong {
+  margin-top: 10px;
+  display: block;
+  font-weight: 600;
+}
+.page {
+  padding-top: 6vh;
+}
+.page h2,
+dialog h2 {
+  font-size: clamp(28px, 3.2vw, 48px);
+  letter-spacing: -0.04em;
+  margin: 8px 0 18px;
+  overflow-wrap: anywhere;
+}
+.filters,
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 28px;
+}
+.pager {
+  justify-content: center;
+  margin-top: 30px;
+}
+.filters label {
+  position: relative;
+  flex: 1;
+}
+.filters svg {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  color: var(--muted);
+}
+.filters input:not([type='range']) {
+  padding-left: 42px;
+}
+dialog {
+  background: var(--surface);
+  border: none;
+  border-radius: 16px;
+  padding: 32px;
+  width: min(760px, 85vw);
+  max-height: 86vh;
+}
+dialog::backdrop {
+  background: #000c;
+  backdrop-filter: blur(8px);
+}
+.detail {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  gap: 26px;
+  margin: 12px 0 24px;
+}
+.detail p {
+  -webkit-line-clamp: 5;
+}
+.close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: #000b;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+}
+.chapter {
+  display: grid;
+  grid-template-columns: 1.4em 124px minmax(0, 1fr) auto;
+  gap: 16px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 14px;
+  text-align: left;
+  background: none;
+}
+.chapter > b {
+  color: var(--muted);
+  font-size: 18px;
+}
+.chapter .poster {
+  aspect-ratio: 16/9;
+  border-radius: 7px;
+}
+.chapter .poster b {
+  display: none;
+}
+.chapter strong {
+  overflow-wrap: anywhere;
+}
+.chapter small {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.chapter > svg {
+  opacity: 0;
+}
+.chapter:is(:hover, :focus-visible) > svg {
+  opacity: 1;
+}
+.account {
+  padding: 20px 26px;
+  background: #171719;
+  border-radius: 14px;
+  margin: 16px 0;
+}
+.account h3 {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.notice {
+  padding: 12px 24px;
+  background: #32151a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+@media (max-height: 680px) {
+  aside {
+    padding-block: 12px;
+  }
+  nav {
+    margin: 16px 0 6px;
+  }
+  nav button {
+    padding-block: 9px;
+  }
+  .hero {
+    padding-block: 30px;
+  }
+}
+@media (max-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .rows .card:nth-child(5) {
+    display: none;
+  }
+}

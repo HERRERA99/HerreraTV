@@ -1,106 +1,42 @@
-<p align="center">
-  <img src="assets/banner.svg" alt="HerreraTV" width="720">
-</p>
+<p align="center"><img src="assets/logo.svg" width="104" alt="HerreraTV"></p>
 
-<p align="center">
-  <strong>Your lists, your TV, the best picture.</strong><br>
-  An open-source, Netflix-style IPTV player for Windows that gives the best picture with the
-  lowest resource use, and can send any stream to your Smart TV over DLNA.
-</p>
+# HerreraTV Desktop
 
-<p align="center">
-  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
-  <a href="https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-orange">
-  <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows-lightgrey">
-</p>
+**English** · [Español](README.es.md) · [Roadmap](docs/ROADMAP.md) · [Feature status](docs/FEATURES.md)
 
-<p align="center">
-  <b>English</b> · <a href="README.es.md">Español</a>
-</p>
+An open-source Windows 11 player for **live TV, movies and series**. Each device will
+connect directly to your provider. No HerreraTV account, ads or telemetry. Bring your own
+authorized sources. HerreraTV includes no playlists or content.
 
----
+**Current state · 0.0.0**. Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history and progress stay on the device. The TV guide is pending and there is no published release yet. The interface is in Spanish.
 
-> [!WARNING]
-> HerreraTV is in **early development** (Phase 0). There is no release yet. Follow the
-> [feature tracker](docs/FEATURES.md) to see progress.
+![HerreraTV on Windows](assets/desktop.jpg)
 
-## ✨ Highlights
+Before the first run, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 
-- 📺 **Netflix-style interface**: hero banner, horizontal rows, live previews.
-- 🎞️ **Best possible picture**: playback powered by [libmpv](https://mpv.io) with hardware
-  decoding, HDR and high-quality scaling. Virtually every format plays: HLS, MPEG-TS, DASH,
-  RTMP, RTSP and more.
-- 🪶 **Light by default**: playback profiles (Efficiency, Balanced, Max quality), an idle UI
-  while you watch, and a tray mode with no UI running at all.
-- 📡 **Send to your TV over DLNA**, with no app needed on the TV. Works with closed platforms
-  such as VIDAA, Tizen or webOS. A stream hub keeps TV playback running when the provider
-  drops, and your TV can also browse HerreraTV as a media server.
-- 🗂️ **Your sources, your rules**: M3U/M3U8 by URL, file or hand-made entries, plus optional
-  Xtream Codes. A local copy is always kept, so nothing breaks if a list disappears.
-- 🗓️ **EPG guide**, reminders, recording and timeshift.
-- 🎬 **Movies & series** with optional TMDB artwork.
-- 📱 **Phone as a remote**, or watch on your phone at home. Later: a home server and a
-  Telegram bot to watch away from home over a VPN.
-- ⌨️🎮 Fully usable with **keyboard or gamepad**.
-- 🔒 **Private by design**: no accounts, no telemetry, everything stays on your machine.
+## Planned experience
 
-See the full scope in the [specification](docs/SPECIFICATION.md).
+- **Live TV** from Xtream Codes, M3U URLs and local files with groups, quick switching and a guide.
+- **Movies and series** with details, seasons, episodes, audio tracks and subtitles.
+- **Local library** with favorites, search, history and playback progress.
 
-## 🗺️ Roadmap
+After desktop stabilizes, Google TV comes first, then Android phones. The proposed TV
+setup uses a temporary QR code or URL from a phone or PC, subject to secure pairing on
+the target hardware. Playback will work with the PC switched off.
 
-| Version | Milestone |
-|---|---|
-| v0.1 | **Usable base on PC**: sources, library, search, favorites, libmpv player, playback profiles |
-| v0.2 | Stable TV: stream hub, send to TV, DLNA media server, tray mode |
-| v0.3 | Phone remote (local API, pairing, web remote, watch on phone at home) |
-| v0.4 | EPG guide & reminders |
-| v0.5 | Recording & timeshift |
-| v0.6 | Player+: PiP, multiview, failover, HDR, refresh-rate switching |
-| v0.7 | Movies & series, Xtream Codes, TMDB |
-| v0.8 | Smart rows, health checks, polish |
-| v1.0 | Complete & stable PC app |
-| v1.1 | Home server, remote access over VPN, Telegram bot |
+## Develop on Windows 11 x64
 
-Detailed status: [docs/FEATURES.md](docs/FEATURES.md).
-
-## 🧱 Tech stack
-
-Rust · Tauri 2 · React + TypeScript · libmpv · ffmpeg · SQLite · axum · DLNA/UPnP
-
-Architecture and decisions: [specification §4](docs/SPECIFICATION.md#4-architecture) and
-[ADRs](docs/adr/).
-
-## 🛠️ Building from source
-
-On Windows 11 (Windows 10 22H2 best effort), from the repository root:
+Review the [setup script](scripts/setup.ps1) before running it from the repository root.
+It may install missing tools. Check Visual Studio C++ build tools and WebView2 as well.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # installs or checks every prerequisite
-pnpm dev                                                      # runs the app with hot reload
-pnpm build                                                    # builds the Windows installer
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+./scripts/prepare-player.ps1
+pnpm dev
 ```
 
-The setup script handles Rust, Node.js, pnpm, the Visual Studio C++ build tools check and
-WebView2. Full details, every command and the branch workflow are in the
-[contributing guide](CONTRIBUTING.md#development-setup).
+With the toolchain already installed, use `pnpm install --frozen-lockfile`.
+Run `pnpm check` for local checks, `pnpm build:web` for the UI and `pnpm build` for the
+Windows installer.
 
-## 🤝 Contributing
-
-Contributions are welcome! Read the [contributing guide](CONTRIBUTING.md) and the
-[code of conduct](CODE_OF_CONDUCT.md) first. Good starting points are issues labelled
-`good first issue`.
-
-## ⚖️ Legal notice
-
-HerreraTV is **only a player**. It does not provide, host or index any channels, streams or
-other content, and it ships no playlists of paid services. You are solely responsible for
-the sources you add and for having the right to watch them in your country. Suggested
-presets only point to publicly available, free-to-air sources.
-
-## 📄 License
-
-HerreraTV is free software licensed under the
-[GNU General Public License v3.0 or later](LICENSE).
-
-© 2026 Aitor Angulo ([@HERRERA99](https://github.com/HERRERA99)) and contributors.
+[Specification](docs/SPECIFICATION.md) · [Design](docs/DESIGN.md) · [Architecture](docs/adr/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [GPL-3.0-or-later](LICENSE)

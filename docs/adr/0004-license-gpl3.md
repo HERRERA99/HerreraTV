@@ -5,7 +5,7 @@
 
 ## Context
 
-HerreraTV bundles **libmpv** (GPL-2.0-or-later by default) and **ffmpeg** (GPL builds are the
+HerreraTV plans to evaluate **libmpv** (GPL-2.0-or-later by default) and **ffmpeg** (GPL builds are the
 most complete). Distributing them inside our installers requires a compatible license. The
 project also wants forks to remain open source.
 
@@ -13,7 +13,7 @@ project also wants forks to remain open source.
 
 License HerreraTV under **GPL-3.0-or-later**. Every source file may carry the SPDX header
 `SPDX-License-Identifier: GPL-3.0-or-later`. Third-party components and their licenses are
-listed in `THIRD_PARTY.md` (created when dependencies are added).
+to be recorded before distributing their binaries.
 
 ## Alternatives considered
 

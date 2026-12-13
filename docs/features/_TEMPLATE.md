@@ -4,13 +4,13 @@
 |---|---|
 | **Phase** | <phase / version> |
 | **Status** | Draft · Ready · In progress · Done |
-| **Cost** | — / L / M / H (see [SPECIFICATION.md §6](../SPECIFICATION.md#6-functional-specification)) |
+| **Cost** | — / L / M / H |
 | **Crates / areas** | e.g. `htv-core`, `htv-api`, UI |
 | **Depends on** | Feature IDs that must exist first |
 | **Related ADRs** | |
 
 <!--
-Copy this file to `<ID>-<short-name>.md` (e.g. `SRC-06-extended-m3u.md`) and link it from
+Copy this file to `<ID>-<short-name>.md` (e.g. `SRC-01-m3u.md`) and link it from
 FEATURES.md. A card is "Ready" when every section is filled in and every acceptance
 criterion can be checked by a test or a measurement.
 -->
@@ -28,8 +28,7 @@ What the user sees and what the system does, step by step. Include:
 
 ## 3. API surface
 
-Commands, queries and events added to `htv-api` (name, input, output). These are what the
-desktop UI and every other client will use.
+Commands, queries and events added to `htv-api` (name, input, output). Document the desktop IPC boundary.
 
 | Kind | Name | Input | Output / payload |
 |---|---|---|---|
@@ -53,9 +52,7 @@ manual check on the reference PC or TV).
 
 ## 6. Resource impact
 
-- Expected RAM / CPU / GPU / network cost, and in which states (see
-  [§8.1](../SPECIFICATION.md#81-resource-budgets)).
-- What is disabled or reduced in the Efficiency profile.
+- Expected RAM / CPU / GPU / network cost, and in which states.
 - What runs in the background, and how often.
 
 ## 7. Out of scope

@@ -6,6 +6,7 @@ extend-exclude = [
   "**/locales/es/**",
   "Cargo.lock",
   "pnpm-lock.yaml",
+  "vendor/**",
   "apps/desktop/src-tauri/icons/**",
   "apps/desktop/src-tauri/gen/**",
 ]
@@ -14,6 +15,13 @@ extend-exclude = [
 # Project-specific terms
 htv = "htv"
 
-[default.extend-identifiers]
-# UPnP (Universal Plug and Play)
-UPnP = "UPnP"
+# Spanish interface copy
+Serie = "Serie"
+utiliza = "utiliza"
+historial = "historial"
+Historial = "Historial"
+Mis = "Mis"
+curso = "curso"
+termine = "termine"
+# ISO 639-2 code for French
+fre = "fre"

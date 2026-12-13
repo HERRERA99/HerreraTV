@@ -1,7 +1,7 @@
 {
   "name": "herreratv",
   "private": true,
-  "description": "HerreraTV monorepo: desktop app (Tauri + React) and web remote.",
+  "description": "HerreraTV monorepo: Windows desktop player (Tauri + React + Rust).",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @herreratv/desktop tauri dev",
-    "build": "pnpm --filter @herreratv/desktop tauri build",
+    "build": "pnpm --filter @herreratv/desktop tauri build --config src-tauri/tauri.mpv.conf.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",

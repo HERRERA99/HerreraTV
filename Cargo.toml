@@ -16,10 +16,7 @@ publish = false
 # Internal crates
 htv-core = { path = "crates/htv-core" }
 htv-api = { path = "crates/htv-api" }
-htv-hub = { path = "crates/htv-hub" }
 htv-player = { path = "crates/htv-player" }
-htv-server = { path = "crates/htv-server" }
-htv-cast = { path = "crates/htv-cast" }
 
 # External crates
 serde = { version = "1", features = ["derive"] }

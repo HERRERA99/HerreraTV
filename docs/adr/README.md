@@ -1,16 +1,13 @@
-# Architecture Decision Records
+# Architecture decisions
 
-Significant technical decisions are recorded here, one file per decision, using
-[template.md](template.md). ADRs are immutable once accepted; a new ADR supersedes an old one.
+| Record | Status |
+|---|---|
+| [0001 · Desktop stack](0001-tauri-react-rust.md) | Accepted |
+| [0002 · Windows playback](0002-libmpv-playback.md) | Accepted for prototyping, qualification pending |
+| [0003 · SQLite](0003-sqlite-storage.md) | Accepted, implementation pending |
+| [0004 · License](0004-license-gpl3.md) | Accepted |
+| [0006 · Independent clients](0006-platforms.md) | Accepted |
+| [0008 · Local application layer](0008-local-api.md) | Accepted |
 
-| ADR | Title | Status |
-|---|---|---|
-| [0001](0001-tauri-react-rust.md) | Tauri 2 + React + Rust workspace | Accepted (amended by 0006) |
-| [0002](0002-libmpv-playback.md) | libmpv for desktop playback | Accepted (pending spike, amended by 0006) |
-| [0003](0003-sqlite-storage.md) | SQLite as local storage | Accepted |
-| [0004](0004-license-gpl3.md) | GPL-3.0-or-later license | Accepted |
-| [0005](0005-dlna-for-tv.md) | DLNA to reach the TV | Accepted |
-| [0006](0006-windows-only.md) | Windows-only desktop target | Accepted |
-| [0007](0007-stream-hub.md) | Stream hub with one shared upstream connection | Accepted (validate in Phase 2) |
-| [0008](0008-local-api.md) | One application API for every client | Accepted |
-| [0009](0009-remote-access.md) | Remote access through a VPN, Telegram as a launcher | Proposed |
+Numbers are stable. Retired decisions remain in Git history. Use the [template](template.md)
+for new records and link the relevant [feature](../FEATURES.md).
