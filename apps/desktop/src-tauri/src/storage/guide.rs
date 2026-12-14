@@ -36,9 +36,12 @@ fn broadcast(row: &Row<'_>) -> rusqlite::Result<Broadcast> {
 }
 
 // Sources of a channel may come with a guide only in some of them.
-const CHANNEL: &str = "(SELECT v.guide FROM media m JOIN media v USING(account,kind,station)
-    WHERE m.account=?1 AND m.kind='live' AND m.id=?2 AND v.guide IS NOT NULL
-    AND EXISTS(SELECT 1 FROM programmes x WHERE x.account=?1 AND x.channel=v.guide)
+const CHANNEL: &str =
+    "(SELECT v.account,v.guide FROM media m JOIN media v USING(account,kind,station)
+    JOIN accounts a ON a.id=v.account
+    WHERE ((?1=0 AND m.unified=?2 AND a.active=1) OR (m.account=?1 AND m.id=?2))
+    AND m.kind='live' AND v.guide IS NOT NULL
+    AND EXISTS(SELECT 1 FROM programmes x WHERE x.account=v.account AND x.channel=v.guide)
     ORDER BY v.id!=m.id LIMIT 1)";
 
 impl Store {
@@ -167,8 +170,7 @@ impl Store {
         let db = self.connect()?;
         let mut query = db
             .prepare(&format!(
-                "SELECT start,stop,title,NULL FROM programmes WHERE account=?1
-                 AND channel={CHANNEL} AND stop>unixepoch() ORDER BY start LIMIT 2"
+                "SELECT start,stop,title,NULL FROM programmes WHERE (account,channel)={CHANNEL} AND stop>unixepoch() ORDER BY start LIMIT 2"
             ))
             .map_err(database)?;
         let mut result = Vec::new();
@@ -192,8 +194,7 @@ impl Store {
     pub(crate) fn schedule(&self, id: i64, media: &str) -> Result<Vec<Broadcast>> {
         self.connect()?
             .prepare(&format!(
-                "SELECT start,stop,title,description FROM programmes WHERE account=?1
-                 AND channel={CHANNEL} AND stop>unixepoch() ORDER BY start LIMIT 200"
+                "SELECT start,stop,title,description FROM programmes WHERE (account,channel)={CHANNEL} AND stop>unixepoch() ORDER BY start LIMIT 200"
             ))
             .map_err(database)?
             .query_map(params![id, media], broadcast)

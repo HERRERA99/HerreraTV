@@ -31,6 +31,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             catalog::accounts,
+            catalog::activate,
             catalog::connect,
             catalog::pick_playlist,
             catalog::remove,

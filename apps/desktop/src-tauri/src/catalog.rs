@@ -44,9 +44,22 @@ async fn background<T: Send + 'static>(
 }
 
 #[tauri::command]
-pub(super) async fn accounts(state: State<'_, Library>) -> Result<Vec<Account>> {
+pub(super) async fn accounts(
+    state: State<'_, Library>,
+    selected: Option<i64>,
+) -> Result<Vec<Account>> {
     let db = state.store()?;
-    background(move || db.accounts()).await
+    background(move || db.initialize_accounts(selected)).await
+}
+
+#[tauri::command]
+pub(super) async fn activate(
+    state: State<'_, Library>,
+    id: i64,
+    active: bool,
+) -> Result<Vec<Account>> {
+    let db = state.store()?;
+    background(move || db.activate(id, active)).await
 }
 
 #[tauri::command]
@@ -187,6 +200,7 @@ pub(super) async fn schedule(
     let db = state.store()?;
     background(move || {
         let stored = db.schedule(id, &media)?;
+        let (id, media) = db.provider(id, "live", &media, None)?;
         let current = stored.first().is_some_and(|p| p.start <= now());
         if fetch
             && !current
@@ -244,19 +258,34 @@ pub(super) async fn title_info(
     let writer = Arc::clone(&state.writer);
     background(move || {
         if refresh {
-            let source = db.source(id)?;
-            db.title(id, &kind, &media)?;
-            let (fields, items) = sources::details(&source, &kind, &media)?;
-            let _guard = writer.lock().map_err(|_| "database")?;
-            let current = db.source(id)?;
-            if source.url != current.url
-                || source.kind != current.kind
-                || source.username != current.username
-                || source.password != current.password
-            {
-                return Err("not_found");
+            let mut failed = None;
+            let mut loaded = false;
+            for (provider, raw) in db.providers(id, &kind, &media)? {
+                let load = || {
+                    let source = db.source(provider)?;
+                    if source.kind != "xtream" {
+                        return Ok(());
+                    }
+                    let (fields, items) = sources::details(&source, &kind, &raw)?;
+                    let _guard = writer.lock().map_err(|_| "database")?;
+                    let current = db.source(provider)?;
+                    if source.url != current.url
+                        || source.kind != current.kind
+                        || source.username != current.username
+                        || source.password != current.password
+                    {
+                        return Err("not_found");
+                    }
+                    db.save_details(provider, &kind, &raw, fields, &items)
+                };
+                match load() {
+                    Ok(()) => loaded = true,
+                    Err(error) => failed = Some(error),
+                }
             }
-            db.save_details(id, &kind, &media, fields, &items)?;
+            if !loaded && let Some(error) = failed {
+                return Err(error);
+            }
         }
         let item = db.title(id, &kind, &media)?;
         let episodes = if kind == "series" {
@@ -333,9 +362,14 @@ pub(super) async fn save_tracks(
     media: String,
     audio: String,
     subtitles: String,
+    variant: Option<String>,
 ) -> Result<()> {
     let db = state.store()?;
-    background(move || db.save_tracks(id, &kind, &media, &audio, &subtitles, BTreeMap::new())).await
+    background(move || {
+        let (id, media) = db.provider(id, &kind, &media, variant.as_deref())?;
+        db.save_tracks(id, &kind, &media, &audio, &subtitles, BTreeMap::new())
+    })
+    .await
 }
 
 /// Read the languages and format of a film or an episode without playing it.
@@ -351,6 +385,7 @@ pub(super) async fn probe(
     }
     let db = state.store()?;
     background(move || {
+        let (id, media) = db.provider(id, &kind, &media, None)?;
         let urls = db.urls(id, &kind, &[&media])?;
         let found = htv_player::probe(urls.first().ok_or("not_found")?)?;
         let audio = found.audio.join(",");
@@ -431,6 +466,7 @@ pub(super) struct Request {
     id: i64,
     kind: String,
     media: String,
+    variant: Option<String>,
     session: u32,
     start: f64,
     volume: f64,
@@ -457,16 +493,16 @@ pub(super) fn play(
     }
     let db = state.store()?;
     let live = kind == "live";
-    let sources = if live {
-        db.variants(id, &kind, &media)?
-    } else {
-        Vec::new()
-    };
-    let urls = if live {
+    let (sources, urls) = if live && id == 0 {
+        db.live_sources(&media)?
+    } else if live {
+        let sources = db.variants(id, &kind, &media)?;
         let ids = sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
-        db.urls(id, &kind, &ids)?
+        let urls = db.urls(id, &kind, &ids)?;
+        (sources, urls)
     } else {
-        db.urls(id, &kind, &[&media])?
+        let (provider, raw) = db.provider(id, &kind, &media, request.variant.as_deref())?;
+        (Vec::new(), db.urls(provider, &kind, &[&raw])?)
     };
     let options = Options {
         live,

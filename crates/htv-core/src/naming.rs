@@ -505,6 +505,21 @@ pub fn title(label: &str, category: &str) -> Name {
 /// Drop the series name and numbering from `Show - S01E02 - Title`.
 #[must_use]
 pub fn episode(label: &str) -> String {
+    episode_parts(label).map_or_else(
+        || label.trim().to_owned(),
+        |(_, _, number, rest)| {
+            if rest.is_empty() {
+                format!("Episodio {number}")
+            } else {
+                rest.to_owned()
+            }
+        },
+    )
+}
+
+/// Series label, season, episode number and optional episode title in an S01E02 label.
+#[must_use]
+pub fn episode_parts(label: &str) -> Option<(&str, u32, u32, &str)> {
     let bytes = label.as_bytes();
     let digits = |from: usize| {
         bytes[from..]
@@ -532,16 +547,17 @@ pub fn episode(label: &str) -> String {
         }
         let rest = label[mark + 1 + number..]
             .trim_matches(|c: char| c.is_whitespace() || matches!(c, '-' | ':' | '.' | '|' | '–'));
-        return if rest.is_empty() {
-            format!(
-                "Episodio {}",
-                label[mark + 1..mark + 1 + number].trim_start_matches('0')
-            )
-        } else {
-            rest.to_owned()
-        };
+        let series = label[..start].trim_end_matches(|c: char| {
+            c.is_whitespace() || matches!(c, '-' | ':' | '.' | '|' | '–')
+        });
+        return Some((
+            series,
+            label[start + 1..mark].parse().ok()?,
+            label[mark + 1..mark + 1 + number].parse().ok()?,
+            rest,
+        ));
     }
-    label.trim().to_owned()
+    None
 }
 
 #[cfg(test)]

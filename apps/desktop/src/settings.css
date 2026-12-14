@@ -76,3 +76,9 @@
 .page > h2 {
   margin: 44px 0 18px;
 }
+
+.preference.source-toggle {
+  gap: 8px;
+  padding: 0;
+  cursor: pointer;
+}

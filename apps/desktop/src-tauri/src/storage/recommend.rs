@@ -247,7 +247,7 @@ fn rows(db: &Connection, titles: &[&Title]) -> Result<Vec<Entry>> {
 impl Store {
     /// Rows for Home. `day` changes the selection, `preferred` is a language or empty.
     pub(crate) fn recommend(&self, id: i64, preferred: &str, day: u64) -> Result<Vec<Shelf>> {
-        let mut db = self.connect()?;
+        let mut db = self.catalog(id)?;
         let tx = db.transaction().map_err(database)?;
         let titles = titles(&tx, id)?;
         let locale = language(&titles, preferred);
@@ -361,7 +361,7 @@ impl Store {
 
     /// Titles close to one, for its page.
     pub(crate) fn similar(&self, id: i64, kind: &str, media: &str) -> Result<Vec<Entry>> {
-        let mut db = self.connect()?;
+        let mut db = self.catalog(id)?;
         let tx = db.transaction().map_err(database)?;
         let titles = titles(&tx, id)?;
         let seed = titles

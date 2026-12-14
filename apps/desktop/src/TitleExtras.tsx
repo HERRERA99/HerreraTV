@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Sections below the main part of a title page.
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import { api, episodeLabel, mediaKey, type Entry } from './api';
-import { about, badges, people, technical, type Fact } from './facts';
-import { Flags } from './Flags';
-import { placeName } from './languages';
+import { about, people, technical, type Fact } from './facts';
 import { Rail } from './Rails';
 
 interface Props {
@@ -96,7 +93,6 @@ function Gallery({ images }: { images: string[] }) {
 }
 
 export function TitleExtras({ account, item, sample, open, search }: Props) {
-  const [versions, setVersions] = useState<Entry[]>([]);
   const [similar, setSimilar] = useState<Entry[]>([]);
   const key = mediaKey(item);
   const { kind, id, enriched } = item;
@@ -104,12 +100,6 @@ export function TitleExtras({ account, item, sample, open, search }: Props) {
     let alive = true;
     const target = { kind, id } as Entry;
     // Both lists come from the local catalog and are optional.
-    void api
-      .variants(account, target)
-      .then((found) => {
-        if (alive) setVersions(found.filter((e) => mediaKey(e) !== key));
-      })
-      .catch(() => undefined);
     void api
       .similar(account, target)
       .then((found) => {
@@ -124,36 +114,6 @@ export function TitleExtras({ account, item, sample, open, search }: Props) {
   const images = (item.metadata?.gallery ?? '').split(' ').filter(Boolean).slice(0, 12);
   return (
     <div className="title-extras">
-      {!!versions.length && (
-        <section aria-label="Otras versiones">
-          <h3>Otras versiones</h3>
-          <div className="versions">
-            {versions.map((e) => (
-              <button
-                key={mediaKey(e)}
-                title={e.label}
-                onClick={() => {
-                  open(e);
-                }}
-              >
-                <Flags codes={e.audio} />
-                <span>
-                  {[
-                    e.title !== item.title && e.title,
-                    e.audio.map(placeName).join(', '),
-                    e.year !== item.year && e.year,
-                    ...badges(e),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || e.label}
-                  <small>{e.category}</small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
       {!!roles.length && (
         <section className="people" aria-label="Reparto y equipo">
           <h3>Reparto y equipo</h3>

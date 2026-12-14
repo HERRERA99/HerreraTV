@@ -440,6 +440,7 @@ function Playback({
         id: account,
         kind: item.kind,
         media: item.id,
+        ...(item.variant ? { variant: item.variant } : {}),
         session: token,
         volume: storedVolume(),
         muted: silenced,

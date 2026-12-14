@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Enable multiple sources together in Settings. Matching channels, movies, series and episodes share one library entry and viewing state. Each provider keeps its own playback variants. The SQLite schema upgrades to version 5.
+
 ## 0.2.0 · Local test build
 
 ### Added

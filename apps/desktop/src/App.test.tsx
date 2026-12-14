@@ -33,6 +33,7 @@ const entry = (value: Partial<Entry>): Entry => ({
 });
 const account: Account = {
   id: 7,
+  active: true,
   name: 'Salón',
   kind: 'xtream',
   updated: Date.now() / 1000,
@@ -300,7 +301,7 @@ it('opens a full movie page on demand and returns to the filtered catalogue', as
   expect(await page.findByText('Eva Luna')).toBeVisible();
   expect(page.getAllByText('1 h 40 min')[0]).toBeVisible();
   expect(called('title_info').filter((a) => a.refresh)).toEqual([
-    { id: 7, kind: 'movie', media: '1', refresh: true },
+    { id: 0, kind: 'movie', media: '1', refresh: true },
   ]);
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(screen.getByLabelText('Buscar títulos')).toHaveValue('Abis');
@@ -344,7 +345,7 @@ it('shows dated titles, continues episodes and opens a whole category without lo
   expect(await screen.findByRole('region', { name: 'Novedades' })).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Continuar viendo' })).toBeNull();
   expect(called('category_rows')[0]).toEqual({
-    id: 7,
+    id: 0,
     groups: [['movie', 'Aventura']],
     safe: true,
   });
@@ -379,7 +380,7 @@ it('chooses the most recently watched episode and works from the cached page', a
   render(<App />);
   await card('Faro');
   expect(await screen.findByText('Continuar T1 · E2')).toBeVisible();
-  expect(called('title_info')).toEqual([{ id: 7, kind: 'series', media: '5', refresh: false }]);
+  expect(called('title_info')).toEqual([{ id: 0, kind: 'series', media: '5', refresh: false }]);
 });
 
 it('uses only local metadata for M3U movies', async () => {
@@ -387,7 +388,7 @@ it('uses only local metadata for M3U movies', async () => {
   render(<App />);
   await card('Abismo');
   expect(await screen.findByRole('main', { name: 'Abismo' })).toBeVisible();
-  expect(called('title_info')).toEqual([{ id: 7, kind: 'movie', media: '1', refresh: false }]);
+  expect(called('title_info')).toEqual([{ id: 0, kind: 'movie', media: '1', refresh: false }]);
   expect(screen.queryByLabelText('Actualizar ficha')).toBeNull();
 });
 
@@ -451,7 +452,7 @@ it('asks before erasing the history', async () => {
   const question = screen.getByRole('alertdialog');
   fireEvent.click(within(question).getByRole('button', { name: 'Borrar' }));
   await waitFor(() => {
-    expect(called('clear_history')).toEqual([{ id: 7, scope: { type: 'all' } }]);
+    expect(called('clear_history')).toEqual([{ id: 0, scope: { type: 'all' } }]);
   });
 });
 
@@ -508,7 +509,7 @@ it('shows the languages of a movie and reads them from the file on request', asy
   ).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Comprobar idiomas' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /TMDB/ }));
-  expect(called('open_link')).toEqual([{ id: 7, kind: 'movie', media: '1', site: 'tmdb' }]);
+  expect(called('open_link')).toEqual([{ id: 0, kind: 'movie', media: '1', site: 'tmdb' }]);
 });
 
 it('opens related titles and goes back through them', async () => {
@@ -620,7 +621,7 @@ describe('Player', () => {
     expect(panel.getByRole('img', { name: /Descarga.*10 Mb\/s/ })).toBeVisible();
     fireEvent.keyDown(window, { key: 'i' });
     expect(called('save_tracks')).toEqual([
-      { id: 7, kind: 'movie', media: '1', audio: 'es', subtitles: 'en' },
+      { id: 0, kind: 'movie', media: '1', audio: 'es', subtitles: 'en' },
     ]);
   });
 
@@ -677,4 +678,44 @@ it('tells a healthy stream from one about to stop', () => {
   expect(read({ pauses: 3 })).toBe('poor');
   expect(read({}, 'reconnecting')).toBe('poor');
   expect(diagnose(null, true).health).toBe('unknown');
+});
+
+it('enables a second source without leaving settings or replacing the first', async () => {
+  accounts = [account, { ...account, id: 8, name: 'Segunda', active: false }];
+  serve((command, args) =>
+    command === 'activate'
+      ? accounts.map((a) => (a.id === args.id ? { ...a, active: true } : a))
+      : undefined,
+  );
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: /Gestionar fuentes/ }));
+  fireEvent.click(await screen.findByRole('switch', { name: 'Activar Segunda' }));
+  await waitFor(() => {
+    expect(screen.getAllByRole('switch', { name: /Activar /, checked: true })).toHaveLength(2);
+  });
+  expect(called('activate')).toEqual([{ id: 8, active: true }]);
+});
+
+it('resumes the shared movie checkpoint on a chosen provider', async () => {
+  const film = entry({ sources: 2, position: 82, duration: 900, enriched: true });
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'movie')
+      return { items: [film], total: 1, categories: [] };
+    if (command === 'title_info') return { item: film, episodes: [] };
+    if (command === 'variants')
+      return [entry({ id: '7:1', label: 'Salón' }), entry({ id: '8:42', label: 'Segunda' })];
+    return undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Películas' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Abismo/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Otras versiones/ }));
+  fireEvent.change(await screen.findByRole('combobox', { name: /Reproducir versión/ }), {
+    target: { value: '8:42' },
+  });
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({
+      request: { id: 0, media: '1', variant: '8:42', start: 82 },
+    });
+  });
 });

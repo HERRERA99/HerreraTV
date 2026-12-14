@@ -16,6 +16,8 @@ The local installer made by `pnpm build` includes libmpv. For development, fetch
 
 ## Library and playback
 
+- **Combined library.** Enable several accounts or playlists in **Ajustes → Mis fuentes**. Matching channels, movies, series and episodes share favorites and progress. Use **S** for live streams or **Otras versiones** on a movie or episode to choose a provider. Upgrades keep the previously selected account active.
+
 - **[Live TV](assets/channels.jpg)** with virtualized groups, country flags and what is on now. Sources of the same channel are grouped, and playback moves to another one when the current source stops or is about to.
 - **[Movie](assets/movie.jpg) and [series](assets/series.jpg) pages** with ratings, people, images, languages, technical data, other versions and similar titles. Xtream details are fetched on demand and cached.
 - **Discovery** with local recommendations, filters by genre, language, year, rating, quality and watched state, and six sort orders.

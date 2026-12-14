@@ -7,7 +7,6 @@ import { Library } from './Library';
 import { Settings } from './Settings';
 import './library.css';
 
-const accountKey = 'selected-source';
 const refreshing = new Map<number, Promise<Account>>();
 function refresh(account: Account) {
   const pending = refreshing.get(account.id);
@@ -21,16 +20,21 @@ function refresh(account: Account) {
 
 export function App() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const [selected, select] = useState(() => Number(localStorage.getItem(accountKey)));
   const [form, setForm] = useState<'new' | Account | null>(null);
   const [busy, wait] = useState(false);
   const [error, setError] = useState('');
   const [generation, update] = useState(0);
-  const current = accounts?.find((a) => a.id === selected) ?? accounts?.[0];
-  function choose(id: number) {
-    localStorage.setItem(accountKey, String(id));
-    select(id);
+  async function toggle(a: Account) {
+    wait(true);
     setError('');
+    try {
+      setAccounts(await api.activate(a.id, !a.active));
+      update((n) => n + 1);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      wait(false);
+    }
   }
   function replace(a: Account) {
     setAccounts((list) => {
@@ -41,54 +45,64 @@ export function App() {
   }
   function save(a: Account) {
     replace(a);
-    choose(a.id);
     setForm(null);
   }
   useEffect(() => {
-    let alive = true;
+    const controller = new AbortController();
+    const cancelled = () => controller.signal.aborted;
     void api
       .accounts()
       .then((list) => {
-        if (!alive) return;
+        if (cancelled()) return;
         setAccounts(list);
-        const active =
-          list.find((a) => a.id === Number(localStorage.getItem(accountKey))) ?? list[0];
-        if (active && Date.now() - active.updated * 1000 >= 24 * 3600000) {
+        const stale = list.filter((a) => a.active && Date.now() - a.updated * 1000 >= 24 * 3600000);
+        if (stale.length) {
           wait(true);
-          void refresh(active)
-            .then((a) => {
-              if (alive) replace(a);
-            })
-            .catch((e: unknown) => {
-              if (alive) setError(message(e) + ' Se conserva la última biblioteca.');
-            })
-            .finally(() => {
-              if (alive) wait(false);
-            });
+          void (async () => {
+            const failures: string[] = [];
+            for (const a of stale) {
+              if (cancelled()) return;
+              try {
+                const result = await refresh(a);
+                if (!cancelled()) replace(result);
+              } catch (e) {
+                failures.push(a.name + ' · ' + message(e));
+              }
+            }
+            if (!cancelled()) {
+              wait(false);
+              if (failures.length)
+                setError(failures.join(' · ') + ' Se conserva la última biblioteca.');
+            }
+          })();
         }
       })
       .catch((e: unknown) => {
-        if (alive) setError(message(e));
+        if (!cancelled()) setError(message(e));
       });
     return () => {
-      alive = false;
+      controller.abort();
     };
   }, []);
-  const stale = busy ? undefined : current;
   useEffect(() => {
-    if (!stale) return;
-    let alive = true;
-    // The guide is an extra, so a provider without one is not an error here.
-    void updateGuide(stale)
-      .then((count) => (count ? api.accounts() : null))
-      .then((list) => {
-        if (alive && list) setAccounts(list);
-      })
-      .catch(() => undefined);
+    if (!accounts || busy) return;
+    const controller = new AbortController();
+    const cancelled = () => controller.signal.aborted;
+    void (async () => {
+      let changed = false;
+      for (const a of accounts) {
+        if (cancelled()) return;
+        if (a.active && (await updateGuide(a).catch(() => 0))) changed = true;
+      }
+      if (!cancelled() && changed) {
+        const list = await api.accounts().catch(() => null);
+        if (!cancelled() && list) setAccounts(list);
+      }
+    })();
     return () => {
-      alive = false;
+      controller.abort();
     };
-  }, [stale]);
+  }, [accounts, busy]);
   async function manage(a: Account, remove = false) {
     setError('');
     wait(true);
@@ -96,7 +110,6 @@ export function App() {
       if (remove) {
         await api.remove(a.id);
         setAccounts((list) => list?.filter((x) => x.id !== a.id) ?? []);
-        if (a.id === current?.id) choose(0);
       } else replace(await refresh(a));
     } catch (e) {
       setError(message(e));
@@ -123,7 +136,15 @@ export function App() {
         )}
       </main>
     );
-  if (!current) return <Welcome saved={save} />;
+  const first = accounts[0];
+  if (!first) return <Welcome saved={save} />;
+  const active = accounts.filter((a) => a.active);
+  const current: Account = {
+    ...(active.find((a) => a.kind === 'xtream') ?? active[0] ?? first),
+    id: 0,
+    name:
+      active.length === 1 ? (active[0]?.name ?? '') : String(active.length) + ' fuentes activas',
+  };
   if (form)
     return (
       <Welcome
@@ -136,7 +157,6 @@ export function App() {
     );
   return (
     <Library
-      key={current.id}
       account={current}
       generation={generation}
       notice={busy ? 'Actualizando biblioteca…' : error}
@@ -148,7 +168,7 @@ export function App() {
           accounts={accounts}
           current={current}
           busy={busy}
-          onSelect={choose}
+          onSelect={(a) => void toggle(a)}
           onForm={setForm}
           manage={manage}
           changed={() => {

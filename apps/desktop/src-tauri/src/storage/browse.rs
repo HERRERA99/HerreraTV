@@ -93,13 +93,25 @@ fn seen() -> String {
     )
 }
 
-fn filter(listing: &Listing, query: &str, place: &mut Where) -> Result<()> {
+fn filter(listing: &Listing, query: &str, place: &mut Where, unified: bool) -> Result<()> {
     let f = &listing.filters;
     if !listing.category.is_empty() {
-        place.and("m.category=$", listing.category.clone());
+        let category = if unified {
+            "EXISTS(SELECT 1 FROM main.media v JOIN accounts p ON p.id=v.account
+                WHERE v.unified=m.id AND v.kind=m.kind AND p.active=1 AND v.category=$)"
+        } else {
+            "m.category=$"
+        };
+        place.and(category, listing.category.clone());
     }
     for word in query.split_whitespace().take(8) {
-        place.and("instr(m.search,$)>0", word.to_owned());
+        let search = if unified {
+            "(instr(m.search,$)>0 OR EXISTS(SELECT 1 FROM main.media v JOIN accounts p ON p.id=v.account
+             WHERE v.unified=m.id AND v.kind=m.kind AND p.active=1 AND instr(v.search,$)>0))"
+        } else {
+            "instr(m.search,$)>0"
+        };
+        place.and(search, word.to_owned());
     }
     if !f.genre.is_empty() {
         place.and("instr(m.genres,$)>0", format!("|{}|", f.genre));
@@ -222,8 +234,8 @@ impl Store {
         if listing.filters.safe {
             groups.fixed("m.adult=0");
         }
-        filter(listing, &query, &mut place)?;
-        if listing.filters.grouped {
+        filter(listing, &query, &mut place, id == 0)?;
+        if id != 0 && listing.filters.grouped {
             // The first source that matches stands for the channel.
             let mut inner = String::from(
                 "(m.kind!='live' OR m.ordinal=(SELECT MIN(v.ordinal) FROM media v
@@ -261,10 +273,21 @@ impl Store {
                 values.len()
             )
         });
-        let mut db = self.connect()?;
+        let mut db = self.catalog(id)?;
         let tx = db.transaction().map_err(database)?;
         let categories = if continuing || kind.starts_with("new-") {
             Vec::new()
+        } else if id == 0 && matches!(kind, "live" | "series" | "movie") {
+            tx.prepare(
+                "SELECT DISTINCT v.category FROM main.media v JOIN accounts p ON p.id=v.account
+                WHERE v.kind=?1 AND p.active=1 AND v.category!='' AND (v.adult=0 OR NOT ?2)
+                ORDER BY v.category COLLATE NOCASE",
+            )
+            .map_err(database)?
+            .query_map(params![kind, listing.filters.safe], |r| r.get(0))
+            .map_err(database)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(database)?
         } else {
             tx.prepare(&format!(
                 "SELECT DISTINCT m.category {} ORDER BY m.category COLLATE NOCASE",
@@ -307,7 +330,7 @@ impl Store {
         if !matches!(kind, "movie" | "series") {
             return Err("invalid");
         }
-        let mut db = self.connect()?;
+        let mut db = self.catalog(id)?;
         let tx = db.transaction().map_err(database)?;
         Ok(Facets {
             genres: keys(&tx, "genres", id, kind, safe)?,
@@ -334,11 +357,14 @@ impl Store {
         if groups.len() > 8 {
             return Err("invalid");
         }
-        let db = self.connect()?;
+        let db = self.catalog(id)?;
         let mut query = db
             .prepare(&format!(
                 "SELECT {COLUMNS} {JOIN}
-            WHERE m.account=?1 AND m.kind=?2 AND m.category=?3 AND (m.adult=0 OR NOT ?4)
+            WHERE m.account=?1 AND m.kind=?2 AND (m.category=?3 OR (?1=0 AND EXISTS(
+                SELECT 1 FROM main.media v JOIN accounts p ON p.id=v.account
+                WHERE v.kind=m.kind AND v.unified=m.id AND v.category=?3 AND p.active=1)))
+            AND (m.adult=0 OR NOT ?4)
             ORDER BY m.ordinal LIMIT 18"
             ))
             .map_err(database)?;

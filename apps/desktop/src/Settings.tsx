@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, CalendarClock, Check, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { api, message, sources, type Account, type Subscription } from './api';
 import { Eraser } from './Eraser';
 import { updateGuide } from './guide';
@@ -12,7 +12,7 @@ interface Props {
   accounts: Account[];
   current: Account;
   busy: boolean;
-  onSelect: (id: number) => void;
+  onSelect: (account: Account) => void;
   onForm: (value: Account | 'new') => void;
   manage: (a: Account, remove?: boolean) => Promise<void>;
   /** The history or the guide changed. */
@@ -166,14 +166,6 @@ function Preferences({ account, changed }: { account: Account; changed: () => vo
           }}
         />
         <Toggle
-          label="Agrupar las fuentes de cada canal"
-          detail="Muestra una sola entrada por canal, aunque la lista lo repita en varias calidades."
-          value={choice.grouped}
-          change={(grouped) => {
-            prefer({ grouped });
-          }}
-        />
-        <Toggle
           label="Ocultar contenido para adultos"
           detail="Lo quita de las listas y de la búsqueda. Nunca aparece en Inicio."
           value={choice.safe}
@@ -201,12 +193,16 @@ function Preferences({ account, changed }: { account: Account; changed: () => vo
 
 export function Settings({ accounts, current, busy, onSelect, onForm, manage, changed }: Props) {
   const [deleting, confirm] = useState<number | null>(null);
-  const [guide, report] = useState<{ busy: boolean; text: string }>({ busy: false, text: '' });
-  async function refreshGuide() {
-    report({ busy: true, text: '' });
+  const [guide, report] = useState<{ id?: number; busy: boolean; text: string }>({
+    busy: false,
+    text: '',
+  });
+  async function refreshGuide(a: Account) {
+    report({ id: a.id, busy: true, text: '' });
     try {
-      const count = await updateGuide(current, true);
+      const count = await updateGuide(a, true);
       report({
+        id: a.id,
         busy: false,
         text: count
           ? count.toLocaleString('es-ES') + ' programas cargados.'
@@ -214,7 +210,7 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
       });
       changed();
     } catch (e) {
-      report({ busy: false, text: message(e) });
+      report({ id: a.id, busy: false, text: message(e) });
     }
   }
   return (
@@ -232,26 +228,27 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
           Añadir fuente
         </button>
       </div>
-      <p>La fuente activa se actualiza al abrir la aplicación si han pasado más de 24 horas.</p>
+      <p>
+        Activa las fuentes que quieras combinar. Cada una se actualiza al abrir la aplicación si han
+        pasado 24 horas.
+      </p>
       {accounts.map((a) => (
         <section className="account" key={a.id}>
           <div className="heading">
             <h3>{a.name}</h3>
-            {a.id === current.id ? (
-              <small>
-                <Check size={16} /> Activa
-              </small>
-            ) : (
-              <button
+            <label className="preference source-toggle">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={'Activar ' + a.name}
+                checked={a.active}
                 disabled={busy}
-                onClick={() => {
-                  onSelect(a.id);
+                onChange={() => {
+                  onSelect(a);
                 }}
-              >
-                Usar fuente
-                <ArrowRight size={16} />
-              </button>
-            )}
+              />{' '}
+              {a.active ? 'Activa' : 'Inactiva'}
+            </label>
           </div>
           <small>
             {sources[a.kind]} · Actualizada el {date(a.updated)}
@@ -260,13 +257,13 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
             {a.live.toLocaleString('es-ES')} canales · {a.movie.toLocaleString('es-ES')} películas ·{' '}
             {a.series.toLocaleString('es-ES')} series
           </p>
-          {a.id === current.id && a.kind === 'xtream' && <Plan account={a} />}
-          {a.id === current.id && a.live > 0 && (
+          {a.active && a.kind === 'xtream' && <Plan account={a} />}
+          {a.active && a.live > 0 && (
             <p className="plan" role="status">
               <CalendarClock size={16} aria-hidden />
-              {guide.busy
+              {guide.id === a.id && guide.busy
                 ? 'Descargando la guía de TV…'
-                : guide.text ||
+                : (guide.id === a.id && guide.text) ||
                   (a.guided
                     ? 'Guía de TV del ' + date(a.guided)
                     : 'Sin guía de TV. Se busca al abrir la aplicación.')}
@@ -275,8 +272,8 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
           {deleting === a.id ? (
             <>
               <p>
-                Se eliminarán de este equipo la cuenta, el catálogo, los favoritos y el historial de
-                esta fuente.
+                Se eliminarán la cuenta y su catálogo. El progreso y los favoritos compartidos se
+                conservarán.
               </p>
               <div className="actions">
                 <button
@@ -298,8 +295,8 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
                 <RefreshCw size={17} />
                 Actualizar
               </button>
-              {a.id === current.id && a.live > 0 && (
-                <button disabled={busy || guide.busy} onClick={() => void refreshGuide()}>
+              {a.active && a.live > 0 && (
+                <button disabled={busy || guide.busy} onClick={() => void refreshGuide(a)}>
                   <CalendarClock size={17} />
                   Actualizar guía
                 </button>
