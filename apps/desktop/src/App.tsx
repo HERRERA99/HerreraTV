@@ -6,6 +6,8 @@ import { forgetLinks } from './links';
 import { Welcome } from './Welcome';
 import { Library } from './Library';
 import { Settings } from './Settings';
+import { useUpdates } from './updates';
+import { UpdateNotice } from './UpdatePanel';
 import './library.css';
 
 const refreshing = new Map<number, Promise<Account>>();
@@ -25,6 +27,8 @@ export function App() {
   const [busy, wait] = useState(false);
   const [error, setError] = useState('');
   const [generation, update] = useState(0);
+  const updates = useUpdates();
+  const offer = <UpdateNotice updates={updates} />;
   async function toggle(a: Account) {
     wait(true);
     setError('');
@@ -137,6 +141,7 @@ export function App() {
         ) : (
           <i className="spin" />
         )}
+        {offer}
       </main>
     );
   const first = accounts[0];
@@ -163,6 +168,7 @@ export function App() {
     <Library
       account={current}
       generation={generation}
+      offer={offer}
       notice={busy ? 'Actualizando biblioteca…' : error}
       dismiss={() => {
         setError('');
@@ -175,6 +181,7 @@ export function App() {
           onSelect={(a) => void toggle(a)}
           onForm={setForm}
           manage={manage}
+          updates={updates}
           changed={() => {
             update((n) => n + 1);
             void api

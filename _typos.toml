@@ -33,6 +33,7 @@ hace = "hace"
 versiones = "versiones"
 responde = "responde"
 programas = "programas"
+procede = "procede"
 Programa = "Programa"
 # Programmes of the synthetic provider
 Informativo = "Informativo"

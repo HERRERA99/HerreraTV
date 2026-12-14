@@ -8,6 +8,8 @@ mod player;
 mod storage;
 #[cfg(windows)]
 mod torrent;
+#[cfg(windows)]
+mod update;
 
 #[tauri::command]
 fn app_info() -> htv_api::AppInfo {
@@ -19,15 +21,17 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(windows)]
     let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             use tauri::Manager;
-            let path = app.path().app_local_data_dir()?.join("library.sqlite3");
+            let data = app.path().app_local_data_dir()?;
             // Video is drawn by a native surface behind the page. The page paints its own
             // background everywhere except in the player.
             if let Some(window) = app.get_webview_window("main") {
                 window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
             }
-            app.manage(catalog::Library::new(&path));
+            app.manage(catalog::Library::new(&data.join("library.sqlite3")));
+            app.manage(update::Updates::new(app.handle(), &data));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -64,11 +68,18 @@ pub fn run() {
             catalog::favorite,
             catalog::progress,
             catalog::play,
-            player::control
+            player::control,
+            update::update_status,
+            update::check_update,
+            update::automatic_updates,
+            update::install_update,
+            update::open_releases
         ])
-        .on_window_event(|_, event| {
+        .on_window_event(|window, event| {
+            use tauri::Manager;
             if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
                 player::stop();
+                update::closing(window.app_handle());
             }
         });
     #[cfg(not(windows))]

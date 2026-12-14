@@ -41,7 +41,7 @@ as a session starts.
 ## Distribution
 
 `scripts/prepare-player.ps1` pins a third-party x64 development archive and verifies its
-SHA-256. `pnpm build` bundles that DLL in the local installer. CI installers do not include
-it and cannot play. Before publishing a release, review the exact mpv and FFmpeg build
+SHA-256. `pnpm build` bundles that DLL in the installer, and so does a [release](0009-updates.md).
+CI installers do not include it and cannot play. Before publishing a release, review the exact mpv and FFmpeg build
 options, include notices and corresponding sources as required, and test the installer and
 software fallback on a clean machine. See [ADR-0004](0004-license-gpl3.md).

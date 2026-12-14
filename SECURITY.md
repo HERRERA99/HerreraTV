@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-HerreraTV has not published a release yet. Once it does, only the latest release receives
-security fixes.
+Only the [latest release](https://github.com/HERRERA99/HerreraTV/releases/latest) receives
+security fixes. Installed copies update to it by themselves unless that is turned off.
 
 | Version | Supported |
 |---|---|
@@ -31,4 +31,6 @@ on a fix and credit you in the release notes unless you prefer to stay anonymous
 - Playback URLs, redirects and unexpected local file access.
 - Parsing of untrusted playlists, XMLTV and Xtream responses.
 - Storage of credentials (OS keychain) and anything leaking secrets into logs.
+- The update channel: signature checks, the release workflow and its signing key
+  ([ADR-0009](docs/adr/0009-updates.md)).
 - Leakage via artwork caches, catalog snapshots, crash reports and diagnostics.

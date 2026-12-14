@@ -8,11 +8,26 @@ Reproductor de código abierto para **televisión en directo, películas y serie
 Cada dispositivo se conectará directamente a tu proveedor. Sin cuenta de HerreraTV,
 publicidad ni telemetría. Tendrás que aportar tus propias fuentes autorizadas.
 
-**Estado actual · 0.2.0**. Conecta una cuenta Xtream Codes o una lista M3U (URL o archivo), explora canales, películas y series, y reprodúcelos con libmpv. Los favoritos, el historial, el progreso y las recomendaciones se quedan en tu equipo. Aún no hay una versión publicada.
+[Descargar la última versión](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Cambios](CHANGELOG.md)
+
+Conecta una cuenta Xtream Codes o una lista M3U (URL o archivo), explora canales, películas y series, y reprodúcelos con libmpv. Los favoritos, el historial, el progreso y las recomendaciones se quedan en tu equipo.
 
 ![Inicio de HerreraTV en Windows](assets/desktop.jpg)
 
-El instalador local generado con `pnpm build` ya incluye libmpv. Si vas a ejecutar el proyecto desde el código fuente, prepara el reproductor con `./scripts/prepare-player.ps1`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
+## Instalar y actualizar
+
+Descarga `HerreraTV_<versión>_x64-setup.exe` de la última versión y ábrelo. Se instala solo para
+tu usuario, sin permisos de administrador. El instalador no lleva un certificado de Windows, así
+que SmartScreen puede avisar la primera vez. Comprueba que el archivo viene de este repositorio
+antes de pulsar **Más información → Ejecutar de todas formas**.
+
+A partir de ahí la aplicación se actualiza sola. Busca versiones nuevas en GitHub al abrirse y
+cada seis horas, las descarga cuando no estás reproduciendo nada y las instala al reiniciar o
+cerrar. Se conservan la biblioteca y los ajustes. En **Ajustes → Actualizaciones** puedes ver el
+estado o desactivarlo. Si tienes una copia anterior a la primera versión publicada, instala esta
+a mano una vez. [Cómo se verifican las actualizaciones](docs/adr/0009-updates.md).
+
+El instalador generado con `pnpm build` también incluye libmpv. Si vas a ejecutar el proyecto desde el código fuente, prepara el reproductor con `./scripts/prepare-player.ps1`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
 
 ## Primer uso
 
@@ -88,7 +103,7 @@ Las capturas usan el proveedor de prueba.
 
 En la **Guía**, usa ← / → para cambiar de programa, ↑ / ↓ para cambiar de canal, Re Pág y Av Pág para avanzar más rápido, Inicio para volver a ahora, Intro para ver el canal y C para corregir su guía.
 
-También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. La 0.2.0 la convierte a un formato que las versiones anteriores no pueden abrir.
+También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. Cada versión puede convertirla a un formato que las anteriores no pueden abrir, así que no se puede volver atrás.
 
 Después de estabilizar escritorio, abordaremos Google TV y después Android móvil.
 La TV podrá configurarse desde el navegador del móvil o PC mediante un QR temporal,

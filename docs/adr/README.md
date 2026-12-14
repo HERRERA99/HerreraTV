@@ -8,6 +8,7 @@
 | [0004 · License](0004-license-gpl3.md) | Accepted |
 | [0006 · Independent clients](0006-platforms.md) | Accepted |
 | [0008 · Local application layer](0008-local-api.md) | Accepted |
+| [0009 · Releases and updates](0009-updates.md) | Accepted |
 
 Numbers are stable. Retired decisions remain in Git history. Use the [template](template.md)
 for new records and link the relevant [feature](../FEATURES.md).

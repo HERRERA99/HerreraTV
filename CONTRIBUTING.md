@@ -61,6 +61,7 @@ All commands run from the repository root.
 | `pnpm typecheck` | TypeScript in every package. |
 | `pnpm rust:deny` | Licenses, security advisories and dependency sources (cargo-deny). |
 | `pnpm spell` | Spell check (typos). |
+| `pnpm release <version>` | Sets the version and closes the changelog. See [Releases](#releases). |
 
 ### 3. Repository layout
 
@@ -69,7 +70,7 @@ All commands run from the repository root.
 | `crates/htv-*` | Domain, application commands and Windows playback adapter. |
 | `apps/desktop` | Desktop UI (React + Vite). `apps/desktop/src-tauri` is the Tauri shell. |
 | `assets/logo.svg` | Source for the [desktop identity](docs/DESIGN.md). |
-| `scripts/` | Developer scripts (setup). |
+| `scripts/` | Developer and release scripts. |
 | `docs/` | Specification, feature tracker, feature cards and ADRs. |
 
 ### 4. Git hooks
@@ -115,7 +116,68 @@ through a pull request that passes CI.
    - every review conversation is resolved.
 
    The branch is deleted automatically after the merge.
-6. Tick the feature in [FEATURES.md](docs/FEATURES.md) in the PR that completes it.
+6. Describe what users will notice under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md). That
+   section becomes the release notes.
+7. Tick the feature in [FEATURES.md](docs/FEATURES.md) in the PR that completes it.
+
+## Releases
+
+For maintainers. [ADR-0009](docs/adr/0009-updates.md) explains the reasons. A published version
+reaches every installed copy within hours and cannot be withdrawn, only replaced by a higher one.
+
+### Once: the signing key
+
+Installed copies accept only installers signed with one private key. **If it is lost, they can
+never update again. If it leaks, somebody else could sign an update.** Keep it out of the
+repository, chats and logs.
+
+1. Generate the pair outside the repository, with a long password from your password manager:
+
+   ```powershell
+   pnpm --filter @herreratv/desktop tauri signer generate -w "$HOME\.tauri\herreratv.key"
+   ```
+
+2. Back up `herreratv.key` **and** its password in two places, at least one off this computer.
+3. In **Settings → Environments** on GitHub, create `release`. Under **Deployment branches and
+   tags** allow only the branch `main` and the tags `v*`.
+4. Store both secrets in that environment. The second command asks for the password:
+
+   ```powershell
+   Get-Content -Raw "$HOME\.tauri\herreratv.key" | gh secret set TAURI_SIGNING_PRIVATE_KEY --env release
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env release
+   ```
+
+5. Copy the content of `herreratv.key.pub` to `plugins.updater.pubkey` in
+   `apps/desktop/src-tauri/tauri.conf.json` and merge it through a pull request. This one is
+   public.
+
+Never change the public key after the first release. Copies with the old one would reject every
+update.
+
+### Every version
+
+1. On a branch from an up-to-date `main`, run `pnpm release 0.3.0`. Versions are
+   `MAJOR.MINOR.PATCH` and only go up. It changes `Cargo.toml`, the only place with the version,
+   and moves `Unreleased` to the new version in the changelog. Review the notes.
+2. Open the pull request (`chore: release 0.3.0`) and merge it when CI passes.
+3. Optional, and recommended the first time: run the **Release** workflow by hand from `main`. It
+   builds and signs without publishing. Install the result from the files of that run.
+4. Tag the merged commit. This publishes the release:
+
+   ```powershell
+   git switch main
+   git pull
+   git tag v0.3.0
+   git push origin v0.3.0
+   ```
+
+5. Follow the run and check that an installed copy finds the new version.
+
+If the run fails before publishing, fix the cause and run it again. If a published version is
+broken, publish a higher one.
+
+The build downloads the libmpv archive named in `scripts/prepare-player.ps1`. Its author keeps
+about two months of builds, so renew the address and the checksum when it disappears.
 
 ## Code guidelines
 

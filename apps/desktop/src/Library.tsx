@@ -46,11 +46,13 @@ const nav: [View, typeof Tv][] = [
 interface Props {
   account: Account;
   settings: ReactNode;
+  /** Shown over every section, except during playback. */
+  offer: ReactNode;
   generation: number;
   notice: string;
   dismiss: () => void;
 }
-export function Library({ account, settings, generation, notice, dismiss }: Props) {
+export function Library({ account, settings, offer, generation, notice, dismiss }: Props) {
   const [view, setView] = useState<View>('home');
   const [revision, reload] = useState(0);
   const [navigation, reset] = useState(0);
@@ -235,6 +237,7 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
             />
           )}
         </main>
+        {offer}
       </div>
       {asking && (
         <SourcePicker

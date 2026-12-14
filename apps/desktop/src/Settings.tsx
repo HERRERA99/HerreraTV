@@ -6,6 +6,9 @@ import { Eraser } from './Eraser';
 import { updateGuide } from './guide';
 import { common, placeName } from './languages';
 import { prefer, usePreferences } from './preferences';
+import { Toggle } from './Toggle';
+import type { Updates } from './updates';
+import { UpdateSettings } from './UpdatePanel';
 import './settings.css';
 
 interface Props {
@@ -17,6 +20,7 @@ interface Props {
   manage: (a: Account, remove?: boolean) => Promise<void>;
   /** The history or the guide changed. */
   changed: () => void;
+  updates: Updates;
 }
 
 const date = (seconds: number) =>
@@ -60,35 +64,6 @@ function Plan({ account }: { account: Account }) {
         days <= 7 &&
         (days === 1 ? ' · Queda 1 día' : ' · Quedan ' + String(days) + ' días')}
     </p>
-  );
-}
-
-function Toggle({
-  label,
-  detail,
-  value,
-  change,
-}: {
-  label: string;
-  detail: string;
-  value: boolean;
-  change: (value: boolean) => void;
-}) {
-  return (
-    <label className="preference">
-      <span>
-        {label}
-        <small>{detail}</small>
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={value}
-        onChange={(e) => {
-          change(e.target.checked);
-        }}
-      />
-    </label>
   );
 }
 
@@ -191,7 +166,16 @@ function Preferences({ account, changed }: { account: Account; changed: () => vo
   );
 }
 
-export function Settings({ accounts, current, busy, onSelect, onForm, manage, changed }: Props) {
+export function Settings({
+  accounts,
+  current,
+  busy,
+  onSelect,
+  onForm,
+  manage,
+  changed,
+  updates,
+}: Props) {
   const [deleting, confirm] = useState<number | null>(null);
   const [guide, report] = useState<{ id?: number; busy: boolean; text: string }>({
     busy: false,
@@ -327,6 +311,7 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
         </section>
       ))}
       <Preferences account={current} changed={changed} />
+      <UpdateSettings updates={updates} />
     </>
   );
 }
