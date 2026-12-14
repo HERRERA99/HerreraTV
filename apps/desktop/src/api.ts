@@ -159,6 +159,31 @@ export interface Broadcast {
   title: string;
   description: string | null;
 }
+/** Guide channel used by a catalog channel. */
+export interface GuideMatch {
+  account: number;
+  channel: string;
+  source: string;
+  name: string;
+  /** Chosen by the viewer. */
+  manual: boolean;
+  /** False while the source of a correction is disabled. */
+  active: boolean;
+}
+export interface Timetable {
+  id: string;
+  guide: GuideMatch | null;
+  items: Broadcast[];
+}
+/** Guide channel offered to correct a match. */
+export interface GuideChannel {
+  account: number;
+  source: string;
+  channel: string;
+  name: string;
+  /** Title on air, when its programmes are stored. */
+  current: string | null;
+}
 export type HistoryScope =
   | { type: 'all' }
   | { type: 'kind'; kind: Exclude<MediaKind, 'series'> }
@@ -333,7 +358,13 @@ export const api = {
     invoke<null>('watched', { id, kind: e.kind, media: e.id, season, value }),
   dismiss: (id: number, e: Entry) => invoke<null>('dismiss', { id, kind: e.kind, media: e.id }),
   clearHistory: (id: number, scope: HistoryScope) => invoke<number>('clear_history', { id, scope }),
-  refreshGuide: (id: number) => invoke<number>('refresh_guide', { id }),
+  refreshGuide: (id: number, wait: boolean) => invoke<number>('refresh_guide', { id, wait }),
+  timetable: (id: number, media: string[], from: number, to: number) =>
+    invoke<Timetable[]>('timetable', { id, media, from, to }),
+  guideChannels: (query: string) => invoke<GuideChannel[]>('guide_channels', { query }),
+  /** Tells whether the programmes are stored. Without a target the match is automatic again. */
+  linkGuide: (id: number, e: Entry, target: Pick<GuideChannel, 'account' | 'channel'> | null) =>
+    invoke<boolean>('link_guide', { id, media: e.id, target }),
   onAir: (id: number, media: string[]) =>
     invoke<{ id: string; items: Broadcast[] }[]>('on_air', { id, media }),
   schedule: (id: number, media: string, fetch: boolean) =>

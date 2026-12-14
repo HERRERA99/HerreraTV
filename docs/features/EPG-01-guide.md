@@ -12,6 +12,9 @@ playlist. It is imported in the background when it is more than six hours old. *
 guía** in Settings does it at once. Without a full guide, playing an Xtream channel requests its
 short listing.
 
+The guide of all channels and the correction of wrong matches are in
+[EPG-03](EPG-03-guide-grid.md).
+
 Channels match by guide ID first, then by a simplified name. All sources of a channel share the
 programmes of any of them.
 
@@ -30,4 +33,4 @@ programmes of any of them.
   truncated files.
 - [x] Storage tests of import, matching, shared sources and failed refresh.
 - [x] App with the synthetic provider: list, cards, player and schedule.
-- [ ] Guide grid and manual correction of matches (EPG-03).
+- [x] Guide grid and manual correction of matches ([EPG-03](EPG-03-guide-grid.md)).

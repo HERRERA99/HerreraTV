@@ -1,0 +1,252 @@
+.guide .heading {
+  flex-wrap: nowrap;
+  margin-bottom: 12px;
+}
+.guide .heading h2 {
+  margin-right: auto;
+}
+.guide .heading select {
+  max-width: 260px;
+}
+.selection {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+.selection .actions {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.selection .actions button {
+  padding: 10px 13px;
+  font-size: 14px;
+}
+/* Fixed height, so the grid does not jump with the selection. */
+.summary {
+  min-width: 0;
+  flex: 1;
+  height: 84px;
+}
+.summary h3,
+.summary small {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.summary h3 {
+  font-size: 19px;
+}
+.summary small b {
+  color: var(--text);
+  font-weight: 600;
+}
+.summary p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 4px 0 0;
+  max-width: 90ch;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.guide .grid {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: 8px;
+}
+.grid:focus-visible {
+  outline: none;
+}
+.canvas {
+  position: relative;
+}
+.axis {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  height: 38px;
+  background: var(--canvas);
+  border-bottom: 1px solid #ffffff1f;
+  font-size: 13px;
+}
+.axis b {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  display: flex;
+  align-items: center;
+  width: 216px;
+  height: 37px;
+  padding-left: 12px;
+  background: var(--canvas);
+  font-weight: 600;
+}
+.axis time {
+  position: absolute;
+  top: 10px;
+  padding-left: 8px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.axis time::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  height: 11px;
+  border-left: 1px solid #ffffff40;
+}
+.axis i {
+  position: absolute;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.present {
+  position: absolute;
+  z-index: 1;
+  top: 38px;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.lane {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 64px;
+}
+.lane [role='rowheader'] {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 216px;
+  height: 100%;
+  padding: 0 10px 0 4px;
+  background: var(--canvas);
+  color: #ccc;
+  cursor: pointer;
+}
+.lane [role='rowheader'] strong {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.lane.current [role='rowheader'],
+.lane [role='rowheader']:hover {
+  color: white;
+}
+.lane.current [role='rowheader'] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.lane .station {
+  width: 56px;
+  height: 38px;
+  margin-left: 6px;
+}
+.slot {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  /* Unlike hidden, clip lets the title stick to the visible part of a long programme. */
+  overflow: clip;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: #1d1d20;
+  cursor: pointer;
+}
+.slot > span {
+  position: sticky;
+  left: 226px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  height: 100%;
+}
+.slot strong,
+.slot small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 550;
+}
+.slot small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.slot.live {
+  background: #35161c;
+}
+.slot.past {
+  color: #a5a5ab;
+  background: #141416;
+}
+.slot.blank {
+  background: repeating-linear-gradient(135deg, #131315 0 8px, #17171a 8px 16px);
+}
+.slot.blank strong {
+  color: #97979e;
+  font-size: 13px;
+  font-weight: 400;
+}
+.slot:hover {
+  background: #2c2c31;
+}
+.slot[aria-selected='true'] {
+  box-shadow: inset 0 0 0 1px #ffffff73;
+}
+.grid:focus-visible .slot[aria-selected='true'] {
+  color: white;
+  box-shadow: inset 0 0 0 2px white;
+}
+.match {
+  max-width: 640px;
+  overflow: hidden;
+}
+.match[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(620px, 85vh);
+}
+dialog.match label {
+  width: 100%;
+  position: relative;
+  flex-shrink: 0;
+  margin-bottom: 12px;
+}
+.match label svg {
+  position: absolute;
+  top: 13px;
+  left: 14px;
+  color: var(--muted);
+}
+.match label input:not([type='range']) {
+  padding-left: 42px;
+}
+.match > button {
+  flex-shrink: 0;
+  margin-top: 12px;
+}

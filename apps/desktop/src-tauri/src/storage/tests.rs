@@ -374,6 +374,8 @@ fn upgrades_existing_movies_without_reimporting_the_account() -> Result<()> {
          ALTER TABLE accounts DROP COLUMN addon;
          ALTER TABLE accounts DROP COLUMN active;
          DELETE FROM accounts WHERE id=0;
+         DROP TABLE guide_links;
+         DROP TABLE guide_channels;
          DROP TABLE programmes;
          DROP INDEX stations;
          ALTER TABLE accounts DROP COLUMN guide;
@@ -737,6 +739,7 @@ fn keeps_details_languages_and_guide_across_catalog_refreshes() -> Result<()> {
                 programme("nova", 5, "Pasado"),
             ],
             matches: vec![("ES:nova".into(), "nova".into())],
+            channels: Vec::new(),
         },
     )?;
     assert!(db.save_guide(id, &Default::default()).is_err());
@@ -996,7 +999,9 @@ fn upgrade_cleans_existing_labels_without_rekeying_playback() -> Result<()> {
     db.save(None, "First", &source(), std::slice::from_ref(&film))?;
     db.connect()?
         .execute_batch(
-            "ALTER TABLE accounts DROP COLUMN addon;
+            "DROP TABLE guide_links;
+        DROP TABLE guide_channels;
+        ALTER TABLE accounts DROP COLUMN addon;
         UPDATE media SET name=title,unified='old-key';
         PRAGMA user_version=5;",
         )
@@ -1008,5 +1013,193 @@ fn upgrade_cleans_existing_labels_without_rekeying_playback() -> Result<()> {
     assert_eq!(movie.position, 42.);
     reopened.save(None, "Second", &source(), &[film])?;
     assert_eq!(reopened.title(0, "movie", "old-key")?.sources, 2);
+    Ok(())
+}
+
+/// Guide with one programme on air per channel. The title is the channel itself.
+fn listing_of(channels: &[&str], listed: &[&str]) -> htv_core::guide::Guide {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    htv_core::guide::Guide {
+        programmes: listed
+            .iter()
+            .map(|id| htv_core::guide::Programme {
+                channel: (*id).into(),
+                start: now - 600,
+                stop: now + 3600,
+                title: format!("On {id}"),
+                description: Some("ñ".repeat(300)),
+            })
+            .collect(),
+        matches: Vec::new(),
+        channels: channels
+            .iter()
+            .map(|id| htv_core::guide::Announced {
+                id: (*id).into(),
+                name: id.to_uppercase(),
+                search: format!("{id} canal"),
+            })
+            .collect(),
+    }
+}
+
+/// Title on air and whether the match was corrected, from the grid.
+fn shown(db: &Store, channel: &str) -> Result<(Option<String>, bool)> {
+    let rows = db.timetable(0, vec![channel.into()], 0, i64::MAX)?;
+    assert_eq!(rows.len(), 1);
+    let title = rows[0].items.first().map(|p| p.title.clone());
+    // Every view of the guide agrees.
+    assert_eq!(
+        db.schedule(0, channel)?.first().map(|p| p.title.clone()),
+        title
+    );
+    let air = db.on_air(0, &[channel.into()])?;
+    assert_eq!(air.first().map(|a| a.items[0].title.clone()), title);
+    Ok((title, rows[0].guide.as_ref().is_some_and(|g| g.manual)))
+}
+
+#[test]
+fn corrected_guides_survive_refreshes_and_disabled_sources() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let mut one = named("live", "1", "ES: LA 1 HD", "TDT");
+    one.guide = Some("wrong".into());
+    let items = [one, named("live", "2", "ES: NOVA", "TDT")];
+    let a = db.save(None, "First", &source(), &items)?.id;
+    let b = db
+        .save(
+            None,
+            "Second",
+            &source(),
+            &[named("live", "9", "ES: LA 1 4K", "TDT")],
+        )?
+        .id;
+    db.save_guide(a, &listing_of(&["wrong", "right"], &["wrong"]))?;
+    db.save_guide(b, &listing_of(&["second"], &["second"]))?;
+    let page = browse(db, 0, "live", "", "", 0, 10)?;
+    assert_eq!(page.total, 2);
+    let (la1, nova) = (page.items[0].id.as_str(), page.items[1].id.as_str());
+    let title = |id: &str| Some(format!("On {id}"));
+    assert_eq!(shown(db, la1)?, (title("wrong"), false));
+    assert_eq!(shown(db, nova)?, (None, false));
+    let rows = db.timetable(0, vec![la1.into()], 0, i64::MAX)?;
+    assert_eq!(
+        rows[0].items[0]
+            .description
+            .as_ref()
+            .map(|d| d.chars().count()),
+        Some(241)
+    );
+
+    // Candidates come from every active source, including channels without programmes.
+    let found = db.guide_channels("CANAL")?;
+    assert_eq!(found.len(), 3);
+    let right = db.guide_channels("right canal")?;
+    assert_eq!((right.len(), right[0].current.as_deref()), (1, None));
+    let target = |account, channel: &str| Target {
+        account,
+        channel: channel.into(),
+    };
+    assert!(db.link_guide(0, la1, Some(&target(a, "missing"))).is_err());
+    assert!(
+        db.link_guide(0, "missing", Some(&target(a, "right")))
+            .is_err()
+    );
+
+    // The corrected channel has no programmes yet. The wrong ones disappear at once and the
+    // next import asks for the new channel.
+    assert!(!db.link_guide(0, la1, Some(&target(a, "right")))?);
+    assert_eq!(shown(db, la1)?, (None, true));
+    assert!(db.corrected(0, la1)? && !db.corrected(0, nova)?);
+    let (_, _, wanted) = db.guide_request(a)?;
+    assert!(
+        wanted
+            .iter()
+            .any(|c| c.linked && c.guide.as_deref() == Some("right"))
+    );
+    db.save_guide(a, &listing_of(&["wrong", "right"], &["wrong", "right"]))?;
+    assert_eq!(shown(db, la1)?, (title("right"), true));
+
+    // Another source can provide the guide, and the same channel can serve two.
+    assert!(db.link_guide(0, nova, Some(&target(b, "second")))?);
+    assert_eq!(shown(db, nova)?, (title("second"), true));
+
+    // Catalog and guide refreshes, also when the file no longer mentions the channel.
+    db.save(Some(a), "First", &source(), &items)?;
+    db.save_guide(a, &listing_of(&["wrong", "right"], &["wrong", "right"]))?;
+    assert_eq!(shown(db, la1)?, (title("right"), true));
+    db.save_guide(a, &listing_of(&["wrong"], &["wrong"]))?;
+    assert_eq!(shown(db, la1)?, (None, true));
+    db.save_guide(a, &listing_of(&["wrong", "right"], &["wrong", "right"]))?;
+
+    // A disabled source shows nothing instead of the match that was wrong.
+    db.activate(b, false)?;
+    assert_eq!(shown(db, nova)?, (None, true));
+    assert!(db.guide_channels("second")?.is_empty());
+    let db = &Store::open(&db.file)?;
+    db.activate(b, true)?;
+    assert_eq!(shown(db, nova)?, (title("second"), true));
+    db.activate(a, false)?;
+    assert_eq!(shown(db, la1)?, (None, true));
+    db.activate(a, true)?;
+    assert_eq!(shown(db, la1)?, (title("right"), true));
+
+    // Undo, and removal of the source that provided a correction.
+    assert!(db.link_guide(0, la1, None)?);
+    assert_eq!(shown(db, la1)?, (title("wrong"), false));
+    db.remove(b)?;
+    assert_eq!(shown(db, nova)?, (None, false));
+    Ok(())
+}
+
+#[test]
+fn guides_that_match_nothing_still_offer_their_channels() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let id = db.save(None, "Home", &source(), &[item("live", "1")])?.id;
+    db.save_guide(id, &listing_of(&["old"], &["old"]))?;
+    let guided = db.accounts()?[0].guided;
+    assert_eq!(db.save_guide(id, &listing_of(&["new"], &[]))?, 0);
+    assert_eq!(db.guide_channels("")?[0].channel, "new");
+    assert_eq!(db.accounts()?[0].guided, guided);
+    let kept: u32 = db
+        .connect()?
+        .query_row("SELECT COUNT(*) FROM programmes", [], |r| r.get(0))
+        .map_err(database)?;
+    assert_eq!(kept, 1);
+    Ok(())
+}
+
+#[test]
+fn upgrade_to_corrections_keeps_the_guide_and_activity() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let mut channel = item("live", "1");
+    channel.guide = Some("one".into());
+    let id = db.save(None, "Home", &source(), &[channel])?.id;
+    db.save_guide(id, &listing_of(&["one"], &["one"]))?;
+    let key = browse(db, 0, "live", "", "", 0, 1)?.items[0].id.clone();
+    db.favorite(0, "live", &key, true)?;
+    db.connect()?
+        .execute_batch("DROP TABLE guide_links; DROP TABLE guide_channels; PRAGMA user_version=6;")
+        .map_err(database)?;
+    let upgraded = Store::open(&db.file)?;
+    assert_eq!(shown(&upgraded, &key)?, (Some("On one".into()), false));
+    assert!(upgraded.title(0, "live", &key)?.favorite);
+    // The guide is due, so its channels are known after the next start.
+    assert_eq!(upgraded.accounts()?[0].guided, 0);
+    assert!(upgraded.guide_channels("")?.is_empty());
+    upgraded.save_guide(id, &listing_of(&["one"], &["one"]))?;
+    assert!(upgraded.link_guide(
+        0,
+        &key,
+        Some(&Target {
+            account: id,
+            channel: "one".into()
+        })
+    )?);
+    Store::open(&db.file)?;
+    assert_eq!(shown(&upgraded, &key)?, (Some("On one".into()), true));
     Ok(())
 }

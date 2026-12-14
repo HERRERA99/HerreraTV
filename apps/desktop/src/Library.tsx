@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Bookmark,
+  CalendarDays,
   Clapperboard,
   Film,
   History,
@@ -24,15 +25,17 @@ import {
 import { Browse, type Seed } from './Browse';
 import { TitlePage } from './TitlePage';
 import { Channels } from './Channels';
+import { Guide } from './GuideGrid';
 import { Brand } from './Welcome';
 import { Player, type Queue } from './Player';
 import { SourcePicker } from './Streams';
 
-const sections = { home: 'Inicio', ...types, settings: 'Ajustes' };
-type View = Filter | 'home' | 'settings';
+const sections = { home: 'Inicio', guide: 'Guía', ...types, settings: 'Ajustes' };
+type View = Filter | 'home' | 'guide' | 'settings';
 const nav: [View, typeof Tv][] = [
   ['home', House],
   ['live', Tv],
+  ['guide', CalendarDays],
   ['movie', Film],
   ['series', Clapperboard],
   ['favorites', Bookmark],
@@ -199,6 +202,13 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
             <Channels
               account={id}
               revision={revision + generation}
+              play={(item, items, listing) => void start(item, items, listing)}
+            />
+          ) : view === 'guide' ? (
+            <Guide
+              account={id}
+              revision={revision + generation}
+              active={!playing}
               play={(item, items, listing) => void start(item, items, listing)}
             />
           ) : view === 'settings' ? (

@@ -13,7 +13,7 @@ mod vault;
 
 pub(crate) use activity::Scope;
 pub(crate) use browse::{Facets, Listing, Page};
-pub(crate) use guide::{Broadcast, OnAir};
+pub(crate) use guide::{Broadcast, Candidate, OnAir, Target, Timetable};
 pub(crate) use recommend::Shelf;
 
 use derive::{Metadata, derive};
@@ -435,7 +435,7 @@ impl Store {
             0 => tx
                 .execute_batch(include_str!("storage/001.sql"))
                 .map_err(database)?,
-            1..=6 => (),
+            1..=7 => (),
             _ => return Err("database"),
         }
         if version < 2 {
@@ -464,6 +464,10 @@ impl Store {
             if version >= 4 {
                 derive::backfill(&tx)?;
             }
+        }
+        if version < 7 {
+            tx.execute_batch(include_str!("storage/007.sql"))
+                .map_err(database)?;
         }
         tx.commit().map_err(database)?;
         Ok(store)

@@ -51,8 +51,11 @@ export const decimal = (n: number, digits = 1) =>
 /** Megabits per second from bits per second. */
 export const megabits = (bits: number) => decimal(bits / 1e6, bits < 1e6 ? 2 : 1) + ' Mb/s';
 
-export const clock = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+/** Local time, such as 09:30. The guide formats hundreds per frame, too many for `Intl`. */
+export function clock(seconds: number) {
+  const date = new Date(seconds * 1000);
+  return [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
+}
 
 /** "Hoy", "Ayer" or a date, from Unix milliseconds. */
 export function day(milliseconds: number) {

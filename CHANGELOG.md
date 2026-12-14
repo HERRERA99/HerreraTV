@@ -7,6 +7,10 @@
 
 - Choose where to play from in a single place. Pressing play on a movie or episode lists the versions of every account, playlist and add-on together, replacing **Fuentes** and **Otras versiones**. Each link shows whether it answers, its size and whether it is slow, and torrents show the seeds reported by the add-on. After a failure the player offers another source and the list remembers which one failed.
 
+- **Guía** shows every channel by time, with a mark at the current time, full keyboard navigation and playback with Enter. Holes without listings are explicit and only the visible part is loaded.
+- Correct the guide of a channel with **Corregir guía**, choosing among the guide channels of every active source. Corrections survive guide and catalog updates and can be undone. Schema 7 stores them. Guides are downloaded again at the first start to learn their channels.
+- Faster now and next listings in large libraries.
+
 - Enable multiple sources together in Settings. Matching channels, movies, series and episodes share one library entry and viewing state. Each provider keeps its own playback variants. The SQLite schema upgrades to version 5.
 
 ## 0.2.0 · Local test build

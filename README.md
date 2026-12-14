@@ -41,6 +41,7 @@ to play, **Elegir otra fuente** returns to the list with that link marked.
 - **Combined library.** Enable several accounts or playlists in **Ajustes → Mis fuentes**. Matching channels, movies, series and episodes share favorites and progress. Use **S** to change the source of a live stream. Movies and episodes ask for it on play. Upgrades keep the previously selected account active.
 
 - **[Live TV](assets/channels.jpg)** with virtualized groups, country flags and what is on now. Sources of the same channel are grouped, and playback moves to another one when the current source stops or is about to.
+- **[Guide](assets/guide.jpg)** with every channel by time, from three hours ago to 36 hours ahead in your time zone. Press Enter to watch. When a channel shows the listings of another one, **Corregir guía** links the right ones. The correction survives updates and can be undone.
 - **[Movie](assets/movie.jpg) and [series](assets/series.jpg) pages** with ratings, people, images, languages, technical data, other versions and similar titles. Xtream details are fetched on demand and cached.
 - **Discovery** with local recommendations, filters by genre, language, year, rating, quality and watched state, and six sort orders.
 - **Local library** with favorites, search, playback progress, watched marks and a history you can erase in whole or in part.
@@ -64,6 +65,8 @@ Screenshots use the test provider.
 | N | Next episode or channel |
 | Backspace | Previous channel |
 | Esc | Close the panel, leave fullscreen or go back |
+
+In **Guía**, use ← / → for programmes, ↑ / ↓ for channels, Page Up and Page Down to move faster, Home for now, Enter to watch and C to correct the guide of the channel.
 
 Keyboard media keys work too. Lists use Tab, the arrow keys, Home, End and Enter. Escape or Alt + Left returns from a title to the filtered catalog.
 

@@ -33,9 +33,14 @@ const origin = 'http://127.0.0.1:' + port;
 const clip = readFileSync(cwd + 'clip.mp4');
 const tracks = readFileSync(cwd + 'tracks.mkv');
 const m3u = [
-  '#EXTM3U',
+  '#EXTM3U url-tvg="' + origin + '/guide.xml"',
   '#EXTINF:-1 tvg-id="live-1" group-title="Directo",Canal de prueba',
   origin + '/live.m3u8',
+  '#EXTINF:-1 tvg-id="Norte.es" group-title="Directo",ES: CANAL NORTE HD',
+  origin + '/live.m3u8?norte',
+  // Also in the Xtream account, so both sources share a row of the guide.
+  '#EXTINF:-1 group-title="Directo",ES: LA 1 HD',
+  origin + '/live.m3u8?la1',
   '#EXTINF:-1 group-title="Películas",Cortometraje de prueba',
   origin + '/movie/demo/demo/1.mp4',
   '',
@@ -56,15 +61,34 @@ const channels = [
   { id: 8, name: 'ES: ESTADIO FHD', group: '2', guide: 'Estadio.es' },
   { id: 9, name: 'UK: NORTH ONE HD', group: '7' },
   { id: 10, name: 'FR: CANAL DU SUD HD', group: '8', guide: 'Sud.fr' },
+  // The provider sends the guide of another channel, to be corrected by hand.
+  { id: 11, name: 'ES: COCINA HD', group: '1', guide: 'Tienda.es' },
 ];
+// Pass a number as second argument to try a large catalogue.
+const extra = Number(process.argv[3] ?? 0);
+for (let i = 1; i <= extra; i++)
+  channels.push({ id: 1000 + i, name: 'ES: SINTETICO ' + i, group: '1' });
 const silence = 14_000;
 const opened = new Map();
 
+const names = {
+  'La1.es': 'La 1',
+  'Canal24h.es': 'Canal 24 horas',
+  'Estadio.es': 'Estadio',
+  'Sud.fr': 'Canal du Sud',
+  'Tienda.es': 'La Tienda en Casa',
+  'Fogones.es': 'Fogones Televisión',
+  'North.uk': 'North Television One',
+};
 const programmes = {
   'La1.es': ['Las mañanas', 'Informativo', 'El tiempo', 'Cine de sobremesa', 'El concurso'],
   'Canal24h.es': ['Noticias 24 horas', 'Economía al día', 'Entrevista'],
   'Estadio.es': ['Previa', 'Fútbol: Norte - Sur', 'Resumen de la jornada'],
   'Sud.fr': ['Le journal', 'Documentaire', 'Cuisine du sud'],
+  'Tienda.es': ['Venta directa', 'Ofertas del día'],
+  'Fogones.es': ['Pan de pueblo', 'Arroces', 'Postres de otoño'],
+  'North.uk': ['Morning call', 'The north report'],
+  'Norte.es': ['Buenos días, norte', 'Rutas de montaña'],
 };
 /** Eight days of invented programmes, some already on air. */
 function timetable(channel) {
@@ -77,16 +101,23 @@ function timetable(channel) {
     description: 'Programa inventado para probar la guía.',
   }));
 }
-function xmltv() {
+/** Guide of the Xtream account, or of the playlist. */
+function xmltv(list) {
   const date = (n) => new Date(n * 1000).toISOString().replace(/\D/g, '').slice(0, 14) + ' +0000';
-  const rows = Object.keys(programmes).flatMap((channel) =>
-    timetable(channel).map(
-      (p) =>
-        `<programme start="${date(p.start)}" stop="${date(p.stop)}" channel="${channel}">` +
-        `<title>${p.title}</title><desc>${p.description}</desc></programme>`,
-    ),
+  const heads = list
+    .filter((channel) => names[channel])
+    .map((id) => `<channel id="${id}"><display-name>${names[id]}</display-name></channel>`);
+  const rows = list.flatMap((channel) =>
+    timetable(channel)
+      // One channel has holes between its programmes.
+      .filter((_, i) => channel !== 'Canal24h.es' || i % 5 < 3)
+      .map(
+        (p) =>
+          `<programme start="${date(p.start)}" stop="${date(p.stop)}" channel="${channel}">` +
+          `<title>${p.title}</title><desc>${p.description}</desc></programme>`,
+      ),
   );
-  return '<?xml version="1.0" encoding="UTF-8"?><tv>' + rows.join('') + '</tv>';
+  return '<?xml version="1.0" encoding="UTF-8"?><tv>' + heads.join('') + rows.join('') + '</tv>';
 }
 
 const movies = [
@@ -301,9 +332,10 @@ const start = Date.now();
 createServer((req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const { pathname, searchParams } = new URL(req.url, origin);
-  if (pathname === '/xmltv.php') {
+  if (pathname === '/xmltv.php' || pathname === '/guide.xml') {
+    const playlist = pathname === '/guide.xml';
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.end(xmltv());
+    res.end(xmltv(playlist ? ['Norte.es'] : Object.keys(names)));
   } else if (pathname === '/cover.png' || pathname === '/still.png') {
     res.setHeader('Content-Type', 'image/png');
     res.end(readFileSync(new URL('../apps/desktop/src/hero.png', import.meta.url)));

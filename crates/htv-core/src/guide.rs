@@ -11,7 +11,7 @@ use flate2::bufread::MultiGzDecoder;
 use quick_xml::{Reader, XmlVersion, events::BytesStart, events::Event};
 use serde_json::Value;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     io::{self, BufRead, BufReader, Cursor, Read},
 };
 
@@ -20,6 +20,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 const DOWNLOAD: u64 = 192 * 1024 * 1024;
 const EXPANDED: u64 = 1536 * 1024 * 1024;
 const PROGRAMMES: usize = 400_000;
+const ANNOUNCED: usize = 50_000;
 /// Keep what is on air, what just ended and the next day and a half.
 const BEFORE: i64 = 3 * 3600;
 const AFTER: i64 = 36 * 3600;
@@ -48,6 +49,19 @@ pub struct Channel {
     pub key: String,
     /// Folded guide identifier from the provider.
     pub guide: Option<String>,
+    /// The viewer chose this guide channel, so it is read whatever the file announces.
+    pub linked: bool,
+}
+
+/// Channel found in a guide file, to be chosen by the viewer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Announced {
+    /// Folded guide identifier.
+    pub id: String,
+    /// First name in the file, or the identifier without one.
+    pub name: String,
+    /// Folded names and identifier.
+    pub search: String,
 }
 
 /// Relevant part of a guide file.
@@ -57,6 +71,8 @@ pub struct Guide {
     pub programmes: Vec<Programme>,
     /// Channel keys matched by name, with their guide identifier.
     pub matches: Vec<(String, String)>,
+    /// Every channel of the file, matched or not, in order of identifier.
+    pub channels: Vec<Announced>,
 }
 
 /// Download the guide of a source. `url` is the address announced by a playlist.
@@ -131,12 +147,14 @@ impl Index {
         // One source with a valid identifier is enough for its channel.
         let mut seen = HashSet::new();
         for channel in channels {
-            if let Some(id) = channel.guide.as_ref().filter(listed) {
+            if channel.linked {
+                wanted.extend(channel.guide.clone());
+            } else if let Some(id) = channel.guide.as_ref().filter(listed) {
                 wanted.insert(id.clone());
                 seen.insert(&channel.key);
             }
         }
-        for channel in channels {
+        for channel in channels.iter().filter(|c| !c.linked) {
             if !seen.insert(&channel.key) {
                 continue;
             }
@@ -166,14 +184,36 @@ impl Index {
 struct Known {
     ids: HashSet<String>,
     names: HashMap<String, Vec<(String, Option<&'static str>)>>,
+    announced: BTreeMap<String, Announced>,
 }
 
 impl Known {
+    /// Some files list programmes without describing their channels first.
+    fn announce(&mut self, id: &str, label: &str, names: &[String]) {
+        if id.is_empty() || self.announced.contains_key(id) || self.announced.len() >= ANNOUNCED {
+            return;
+        }
+        let name = names.first().map_or(label, String::as_str);
+        let mut search = fold(&names.join(" "));
+        search.push(' ');
+        search.push_str(id);
+        self.announced.insert(
+            id.to_owned(),
+            Announced {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                search,
+            },
+        );
+    }
+
     fn add(&mut self, id: &str, names: &[String]) {
+        let label = id;
         let id = fold(id);
         if id.is_empty() {
             return;
         }
+        self.announce(&id, label, names);
         // Identifiers often look like `La1.es`.
         let (stem, place) = id.rsplit_once('.').unwrap_or((&id, ""));
         let place = naming::country(place);
@@ -229,7 +269,10 @@ fn scan(input: impl Read, channels: &[Channel], now: i64) -> Result<Guide> {
                 "display-name" => field = Field::Name,
                 "programme" => {
                     let index = index.get_or_insert_with(|| Index::new(channels, &known));
-                    current = programme(&tag, index, now);
+                    let label = attribute(&tag, "channel").unwrap_or_default();
+                    let id = fold(&label);
+                    known.announce(&id, &label, &[]);
+                    current = programme(&tag, id, index, now);
                 }
                 "title" if current.as_ref().is_some_and(|p| replaces(&tag, &p.title)) => {
                     field = Field::Title;
@@ -307,6 +350,7 @@ fn scan(input: impl Read, channels: &[Channel], now: i64) -> Result<Guide> {
     Ok(Guide {
         programmes,
         matches: index.map(|i| i.matches).unwrap_or_default(),
+        channels: known.announced.into_values().collect(),
     })
 }
 
@@ -321,8 +365,7 @@ fn replaces(tag: &BytesStart<'_>, current: &str) -> bool {
     current.is_empty() || attribute(tag, "lang").is_some_and(|l| l.starts_with("es"))
 }
 
-fn programme(tag: &BytesStart<'_>, index: &Index, now: i64) -> Option<Programme> {
-    let channel = fold(&attribute(tag, "channel")?);
+fn programme(tag: &BytesStart<'_>, channel: String, index: &Index, now: i64) -> Option<Programme> {
     if !index.wanted.contains(&channel) {
         return None;
     }
@@ -450,6 +493,7 @@ mod tests {
         Channel {
             key: naming::channel(label, "").key,
             guide: guide.map(fold),
+            linked: false,
         }
     }
 
@@ -493,6 +537,71 @@ mod tests {
         // A stale identifier falls back to the name.
         let guide = parse(XML.as_bytes(), &[wanted("ES: LA 1", Some("gone"))], NOW).unwrap();
         assert_eq!(guide.matches[0].1, "la1.es");
+    }
+
+    #[test]
+    fn reads_channels_linked_by_the_viewer_and_lists_the_rest() {
+        let link = |id: &str| Channel {
+            key: String::new(),
+            guide: Some(id.into()),
+            linked: true,
+        };
+        // Programmes whose channel is not described can be linked too.
+        let xml = XML.replace(
+            r#"<channel id="other"><display-name>Otra</display-name></channel>"#,
+            "",
+        );
+        let channels = [wanted("ES: LA 1", None), link("other"), link("gone")];
+        let guide = parse(xml.as_bytes(), &channels, NOW).unwrap();
+        assert!(guide.programmes.iter().any(|p| p.channel == "other"));
+        assert_eq!(guide.matches, [("ES:la1".to_owned(), "la1.es".to_owned())]);
+        let found = guide
+            .channels
+            .iter()
+            .map(|c| (c.id.as_str(), c.name.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            found,
+            [
+                ("la1.es", "La 1"),
+                ("other", "other"),
+                ("tnt.fr", "TNT"),
+                ("tnt.us", "TNT"),
+            ]
+        );
+        assert_eq!(guide.channels[0].search, "la 1 la1.es");
+    }
+
+    #[test]
+    fn keeps_real_durations_when_the_clocks_change() {
+        // Madrid repeats the hour from 02:00 to 03:00 in autumn and skips it in spring.
+        let autumn = [
+            "20261025010000 +0200",
+            "20261025020000 +0200",
+            "20261025020000 +0100",
+            "20261025030000 +0100",
+        ];
+        let spring = [
+            "20270328000000 +0100",
+            "20270328010000 +0100",
+            "20270328030000 +0200",
+            "20270328040000 +0200",
+        ];
+        for times in [autumn, spring] {
+            let rows = times.windows(2).map(|t| {
+                let (start, stop) = (t[0], t[1]);
+                format!(
+                    r#"<programme start="{start}" stop="{stop}" channel="la1"><title>X</title></programme>"#
+                )
+            });
+            let xml = format!("<tv>{}</tv>", rows.collect::<String>());
+            let channels = [wanted("ES: LA 1", Some("la1"))];
+            let now = timestamp(times[0]).unwrap();
+            let list = parse(xml.as_bytes(), &channels, now).unwrap().programmes;
+            let starts = list.iter().map(|p| p.start - now).collect::<Vec<_>>();
+            assert_eq!(starts, [0, 3600, 7200]);
+            assert!(list.iter().all(|p| p.stop - p.start == 3600));
+        }
     }
 
     #[test]
