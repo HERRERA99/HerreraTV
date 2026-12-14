@@ -19,7 +19,7 @@ pub(crate) enum Scope {
 
 impl Store {
     pub(crate) fn favorite(&self, id: i64, kind: &str, media: &str, value: bool) -> Result<()> {
-        let mut db = self.connect()?;
+        let mut db = self.catalog(id)?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(database)?;
@@ -64,7 +64,7 @@ impl Store {
             (position, duration)
         };
         let count = self
-            .connect()?
+            .catalog(id)?
             .execute(
                 "INSERT INTO activity(account,kind,id,position,duration,played)
             SELECT account,kind,id,?4,?5,CAST(unixepoch('subsec')*1000 AS INTEGER) FROM media
@@ -97,7 +97,7 @@ impl Store {
             }
             _ => return Err("invalid"),
         };
-        let db = self.connect()?;
+        let db = self.catalog(id)?;
         let count = if value {
             // The real length keeps the progress bar meaningful when it is known.
             db.execute(
@@ -133,7 +133,7 @@ impl Store {
 
     /// Hide a title from Continue watching. Progress and history stay.
     pub(crate) fn dismiss(&self, id: i64, kind: &str, media: &str) -> Result<()> {
-        self.connect()?
+        self.catalog(id)?
             .execute(
                 "UPDATE activity SET hidden=1 WHERE account=?1 AND (
                     (kind=?2 AND id=?3) OR (kind='episode' AND ?2='episode' AND id IN
@@ -158,7 +158,7 @@ impl Store {
         {
             return Err("invalid");
         }
-        let mut db = self.connect()?;
+        let mut db = self.catalog(id)?;
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(database)?;

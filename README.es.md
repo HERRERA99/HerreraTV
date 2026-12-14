@@ -17,11 +17,13 @@ El instalador local generado con `pnpm build` ya incluye libmpv. Si vas a ejecut
 ## Primer uso
 
 1. En **Xtream Codes**, elige un nombre local e introduce el servidor con protocolo y puerto, el usuario y la contraseña de tu proveedor. Si tienes un enlace completo de lista, selecciona **URL M3U**. También puedes abrir un archivo M3U o M3U8 con canales HTTP o HTTPS.
-2. Pulsa **Conectar y guardar**. En **En directo**, elige una categoría, busca un canal y pulsa Intro. Para cambiar de cuenta o actualizar el catálogo, abre **Ajustes**. Al iniciar, la fuente activa se actualiza si han pasado 24 horas desde la última importación.
+2. Pulsa **Conectar y guardar**. En **En directo**, elige una categoría, busca un canal y pulsa Intro. En **Ajustes → Mis fuentes** puedes activar varias listas y cuentas a la vez. Al iniciar se actualiza cada fuente activa que lleve 24 horas sin actualizarse.
 3. En **Películas** y **Series**, filtra por género, idioma, año, nota, calidad o estado y elige el orden. Pulsa una portada para abrir su ficha.
 4. En una serie, elige la temporada y pulsa un episodio. Al salir del reproductor vuelves a la ficha. Pulsa **Volver**, Esc o Alt + ← para recuperar la búsqueda y la posición en el catálogo.
 
 ## Qué puedes hacer
+
+- **Biblioteca conjunta.** Cada canal, película, serie o episodio coincidente aparece una vez. Pulsa **S** en directo o **Otras versiones** en una película o episodio para elegir la fuente. El progreso y los favoritos se comparten entre versiones. Al actualizar se mantiene activa la última cuenta seleccionada.
 
 - **[Canales](assets/channels.jpg).** Cada canal aparece una sola vez aunque la lista lo repita en varias calidades. Verás su país, el programa que se emite ahora, cuánto le queda y el siguiente. La guía se actualiza sola cada seis horas si tu proveedor la ofrece.
 - **Cambio automático de fuente.** Si una fuente se corta, se para o está a punto de quedarse sin datos, la reproducción sigue con otra. Pulsa S para elegirla tú o para desactivar el cambio.

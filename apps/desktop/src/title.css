@@ -359,23 +359,10 @@
   font-size: 14px;
   font-weight: 500;
 }
-.versions {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 10px;
-}
-.versions button {
-  justify-content: flex-start;
-  gap: 12px;
-  text-align: left;
-  font-size: 15px;
-}
-.versions button > span:last-of-type {
-  flex: 1;
-  min-width: 0;
-}
-.versions button > svg {
-  color: var(--muted);
+.episode-row select,
+.episode-row > button:not(.open, .mark) {
+  max-width: 28%;
+  margin-right: 10px;
 }
 .gallery > div {
   display: flex;

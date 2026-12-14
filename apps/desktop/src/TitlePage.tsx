@@ -25,7 +25,7 @@ import {
   type Account,
   type Entry,
 } from './api';
-import { Episodes } from './Episodes';
+import { Episodes, Versions } from './Episodes';
 import { badges, runtime } from './facts';
 import { Flag } from './Flags';
 import { decimal, remaining } from './labels';
@@ -339,6 +339,7 @@ export function TitlePage({
                     : 'Reproducir'}
               </button>
             )}
+            {!series && <Versions account={account.id} item={item} play={play} />}
             <button
               aria-pressed={item.favorite}
               disabled={saving}
@@ -425,6 +426,7 @@ export function TitlePage({
       </section>
       {series && !(error && !episodes.length) && (
         <Episodes
+          account={account.id}
           episodes={episodes}
           season={selected}
           metadata={m}

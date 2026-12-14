@@ -5,6 +5,7 @@ mod activity;
 mod browse;
 mod derive;
 mod guide;
+mod library;
 mod recommend;
 #[cfg(all(test, windows))]
 mod tests;
@@ -50,6 +51,7 @@ pub(crate) struct Account {
     pub(crate) series: u32,
     /// Last successful guide import in Unix seconds, or zero.
     pub(crate) guided: i64,
+    pub(crate) active: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -88,7 +90,7 @@ pub(crate) struct Entry {
 const ACCOUNTS: &str = "SELECT id, name, kind, updated,
     (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='live'),
     (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='movie'),
-    (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='series'), guided
+    (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='series'), guided, active
     FROM accounts a";
 
 fn account(row: &Row<'_>) -> rusqlite::Result<Account> {
@@ -101,18 +103,21 @@ fn account(row: &Row<'_>) -> rusqlite::Result<Account> {
         movie: row.get(5)?,
         series: row.get(6)?,
         guided: row.get(7)?,
+        active: row.get(8)?,
     })
 }
 
 const COLUMNS: &str =
     "m.id, m.kind, m.name, m.category, IFNULL(m.logo,s.logo), m.season, m.episode,
     m.description, m.series_id,
-    CASE WHEN m.kind='live' THEN EXISTS(SELECT 1 FROM media v JOIN activity f USING(account,kind,id)
+    CASE WHEN m.account!=0 AND m.kind='live' THEN EXISTS(SELECT 1 FROM media v JOIN activity f USING(account,kind,id)
         WHERE v.account=m.account AND v.kind='live' AND v.station=m.station AND f.favorite=1)
         ELSE IFNULL(a.favorite,0) END,
     IFNULL(a.position,0), IFNULL(a.duration,0), s.name, m.metadata, m.enriched, a.played,
     m.title, IFNULL(m.locale,s.locale), IFNULL(m.year,s.year), m.height, m.audio, m.rating,
-    CASE WHEN m.kind='live' THEN (SELECT COUNT(*) FROM media v WHERE v.account=m.account
+    CASE WHEN m.account=0 THEN (SELECT COUNT(*) FROM main.media v JOIN accounts p ON p.id=v.account
+        WHERE p.active=1 AND v.kind=m.kind AND v.unified=m.id)
+        WHEN m.kind='live' THEN (SELECT COUNT(*) FROM media v WHERE v.account=m.account
         AND v.kind='live' AND v.station=m.station) ELSE 1 END";
 const JOIN: &str = "FROM media m LEFT JOIN activity a USING(account, kind, id)
     LEFT JOIN media s ON s.account=m.account AND s.kind='series' AND s.id=m.series_id";
@@ -411,7 +416,7 @@ impl Store {
             0 => tx
                 .execute_batch(include_str!("storage/001.sql"))
                 .map_err(database)?,
-            1..=4 => (),
+            1..=5 => (),
             _ => return Err("database"),
         }
         if version < 2 {
@@ -427,6 +432,13 @@ impl Store {
                 .map_err(database)?;
             derive::backfill(&tx)?;
         }
+        if version < 5 {
+            tx.execute_batch(include_str!("storage/005.sql"))
+                .map_err(database)?;
+            library::playlist_episodes(&tx, None)?;
+            library::index(&tx, None, None)?;
+            library::migrate_activity(&tx)?;
+        }
         tx.commit().map_err(database)?;
         Ok(store)
     }
@@ -441,7 +453,7 @@ impl Store {
 
     pub(crate) fn accounts(&self) -> Result<Vec<Account>> {
         self.connect()?
-            .prepare(&format!("{ACCOUNTS} ORDER BY id"))
+            .prepare(&format!("{ACCOUNTS} WHERE id>0 ORDER BY id"))
             .map_err(database)?
             .query_map([], account)
             .map_err(database)?
@@ -493,8 +505,8 @@ impl Store {
             } else {
                 same_source = true;
                 kept = previous(&tx, id)?;
-                tx.execute_batch("CREATE TEMP TABLE previous(kind TEXT,id TEXT,added INTEGER,PRIMARY KEY(kind,id)) WITHOUT ROWID;").map_err(database)?;
-                tx.execute("INSERT INTO previous SELECT kind,id,added FROM media WHERE account=?1 AND kind IN ('movie','series')",[id]).map_err(database)?;
+                tx.execute_batch("CREATE TEMP TABLE previous(kind TEXT,id TEXT,added INTEGER,unified TEXT,title TEXT,PRIMARY KEY(kind,id)) WITHOUT ROWID;").map_err(database)?;
+                tx.execute("INSERT INTO previous SELECT kind,id,added,unified,title FROM media WHERE account=?1 AND kind!='episode'",[id]).map_err(database)?;
             }
             tx.execute(
                 "UPDATE accounts SET name=?1, kind=?2, updated=unixepoch() WHERE id=?3",
@@ -515,7 +527,17 @@ impl Store {
             .map_err(database)?;
             tx.last_insert_rowid()
         };
+        if source.kind != "xtream" {
+            tx.execute(
+                "DELETE FROM media WHERE account=?1 AND kind='episode'",
+                [id],
+            )
+            .map_err(database)?;
+        }
         insert_items(&tx, id, &vault(&tx, id)?, None, items, &kept)?;
+        if source.kind != "xtream" {
+            library::playlist_episodes(&tx, Some(id))?;
+        }
         if same_source {
             // Keep unknown dates unknown for existing titles. Only genuinely new IDs get today's date.
             tx.execute(
@@ -534,6 +556,15 @@ impl Store {
             [id],
         )
         .map_err(database)?;
+        if same_source {
+            tx.execute(
+                "UPDATE media AS m SET unified=p.unified FROM previous p
+                WHERE m.account=?1 AND m.kind=p.kind AND m.id=p.id AND m.title=p.title",
+                [id],
+            )
+            .map_err(database)?;
+        }
+        library::index(&tx, Some(id), None)?;
         let result = tx
             .query_row(&format!("{ACCOUNTS} WHERE id=?1"), [id], account)
             .map_err(database)?;
@@ -544,7 +575,7 @@ impl Store {
     pub(crate) fn remove(&self, id: i64) -> Result<()> {
         if self
             .connect()?
-            .execute("DELETE FROM accounts WHERE id=?1", [id])
+            .execute("DELETE FROM accounts WHERE id=?1 AND id>0", [id])
             .map_err(database)?
             == 0
         {
@@ -554,11 +585,11 @@ impl Store {
     }
 
     pub(crate) fn episodes(&self, id: i64, series: &str) -> Result<Vec<Entry>> {
-        episodes(&self.connect()?, id, series)
+        episodes(&self.catalog(id)?, id, series)
     }
 
     pub(crate) fn title(&self, id: i64, kind: &str, media: &str) -> Result<Entry> {
-        self.connect()?
+        self.catalog(id)?
             .query_row(
                 &format!("SELECT {COLUMNS} {JOIN} WHERE m.account=?1 AND m.kind=?2 AND m.id=?3"),
                 params![id, kind, media],
@@ -570,6 +601,9 @@ impl Store {
     /// Interchangeable sources of a channel or other editions of a title, this one first.
     /// Sources with a similar resolution come next, the lighter one before the heavier.
     pub(crate) fn variants(&self, id: i64, kind: &str, media: &str) -> Result<Vec<Entry>> {
+        if id == 0 {
+            return self.unified_variants(kind, media);
+        }
         let sql = format!(
             "WITH chosen AS (SELECT account,kind,id,station,year,IFNULL(height,576) AS height,
                 json_extract(metadata,'$.tmdb') AS tmdb
@@ -637,6 +671,7 @@ impl Store {
             )
             .map_err(database)?;
             insert_items(&tx, id, &vault, Some(media), items, &kept)?;
+            library::index(&tx, Some(id), Some(media))?;
         }
         derive::update(&tx, id, kind, media)?;
         tx.commit().map_err(database)
@@ -707,6 +742,51 @@ impl Store {
         tx.commit().map_err(database)
     }
 
+    /// Resolve all live variants from one consistent snapshot. A damaged vault
+    /// should not prevent playback through another provider.
+    pub(crate) fn live_sources(&self, media: &str) -> Result<(Vec<Entry>, Vec<String>)> {
+        let mut db = self.connect()?;
+        let tx = db.transaction().map_err(database)?;
+        let mut query = tx
+            .prepare(&format!(
+                "SELECT {COLUMNS},m.account,p.name,m.playback {JOIN}
+            JOIN accounts p ON p.id=m.account WHERE m.kind='live' AND m.unified=?1
+            AND p.active=1 ORDER BY m.account,m.ordinal"
+            ))
+            .map_err(database)?;
+        let mut rows = query.query([media]).map_err(database)?;
+        let mut vaults = HashMap::new();
+        let mut items = Vec::new();
+        let mut urls = Vec::new();
+        while let Some(row) = rows.next().map_err(database)? {
+            let mut item = entry(row).map_err(database)?;
+            let account: i64 = row.get(23).map_err(database)?;
+            let name: String = row.get(24).map_err(database)?;
+            let sealed = row.get(25).map_err(database)?;
+            let Some(provider) = vaults
+                .entry(account)
+                .or_insert_with(|| vault(&tx, account).ok())
+            else {
+                continue;
+            };
+            let Ok(url) = provider.reveal("live", &item.id, sealed) else {
+                continue;
+            };
+            item.id = format!("{account}:{}", item.id);
+            item.label = format!("{name} · {}", item.label);
+            items.push(item);
+            urls.push(url);
+        }
+        if urls.is_empty() {
+            return Err(if vaults.is_empty() {
+                "not_found"
+            } else {
+                "credentials"
+            });
+        }
+        Ok((items, urls))
+    }
+
     /// Playback addresses. They stay on this side of the IPC boundary.
     pub(crate) fn urls(&self, id: i64, kind: &str, media: &[&str]) -> Result<Vec<String>> {
         let mut db = self.connect()?;
@@ -721,7 +801,13 @@ impl Store {
                 let sealed = query
                     .query_row(params![id, kind, media], |r| r.get(0))
                     .map_err(database)?;
-                vault.reveal(kind, media, sealed)
+                // Playlists seal on-demand files before the episode index is built.
+                let sealed_kind = if kind == "episode" && vault.source.kind != "xtream" {
+                    "movie"
+                } else {
+                    kind
+                };
+                vault.reveal(sealed_kind, media, sealed)
             })
             .collect()
     }

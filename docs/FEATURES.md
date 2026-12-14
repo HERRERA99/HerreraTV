@@ -47,5 +47,6 @@ See [milestones](ROADMAP.md) for order and [product constraints](SPECIFICATION.m
 - [x] PLY-10 · Playback preferences and [stream measurements](features/PLY-12-failover.md)
 - [ ] LIB-17 · Artwork cache and opt-in metadata enrichment
 - [x] SRC-10 · Multiple accounts and subscription information
+- [x] SRC-11 · [Multiple active sources and unified library](features/SRC-11-multiple-sources.md)
 - [ ] SYS-08 · Sanitized diagnostics and regression testing
 - [ ] SYS-10 · Verified installer, upgrades, licensing and release guide

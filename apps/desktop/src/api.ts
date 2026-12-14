@@ -10,6 +10,7 @@ export interface Source {
   password: string;
 }
 export interface Account {
+  active: boolean;
   id: number;
   name: string;
   kind: SourceKind;
@@ -31,6 +32,7 @@ export type MediaKind = 'live' | 'movie' | 'series' | 'episode';
 export type Filter = Exclude<MediaKind, 'episode'> | 'favorites' | 'recent' | '';
 export type Metadata = Record<string, string | undefined>;
 export interface Entry {
+  variant?: string;
   metadata?: Metadata;
   enriched?: boolean;
   /** Last playback in Unix milliseconds. */
@@ -204,7 +206,13 @@ export interface Track {
 }
 
 export const api = {
-  accounts: () => (isTauri() ? invoke<Account[]>('accounts') : Promise.resolve([] as Account[])),
+  accounts: () =>
+    isTauri()
+      ? invoke<Account[]>('accounts', {
+          selected: Number(localStorage.getItem('selected-source')) || null,
+        })
+      : Promise.resolve([] as Account[]),
+  activate: (id: number, active: boolean) => invoke<Account[]>('activate', { id, active }),
   connect: (name: string, source: Source | null, id?: number) =>
     invoke<Account>('connect', { id, name, source }),
   remove: (id: number) => invoke<null>('remove', { id }),
@@ -249,7 +257,14 @@ export const api = {
   play: (request: PlayRequest) => invoke<Entry[]>('play', { request }),
   probe: (id: number, e: Entry) => invoke<null>('probe', { id, kind: e.kind, media: e.id }),
   saveTracks: (id: number, e: Entry, audio: string, subtitles: string) =>
-    invoke<null>('save_tracks', { id, kind: e.kind, media: e.id, audio, subtitles }),
+    invoke<null>('save_tracks', {
+      id,
+      kind: e.kind,
+      media: e.id,
+      audio,
+      subtitles,
+      ...(e.variant ? { variant: e.variant } : {}),
+    }),
   openLink: (id: number, e: Entry, site: 'imdb' | 'tmdb' | 'trailer') =>
     invoke<null>('open_link', { id, kind: e.kind, media: e.id, site }),
 };

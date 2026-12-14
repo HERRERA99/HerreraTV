@@ -268,6 +268,9 @@ fn large_catalog_preserves_order_and_search() -> Result<()> {
     let search = browse(db, id, "", "", "FICCION 49999", 0, 25)?;
     assert_eq!(search.total, 1);
     assert_eq!(search.items[0].title, "Ficción 49999");
+    let unified = browse(db, 0, "live", "", "FICCION 49999", 0, 25)?;
+    assert_eq!(unified.total, 1);
+    assert_eq!(unified.items[0].title, "Ficción 49999");
     Ok(())
 }
 
@@ -364,7 +367,13 @@ fn upgrades_existing_movies_without_reimporting_the_account() -> Result<()> {
     // Reproduce the previous schema with an encrypted account and playback URL.
     db.0.connect()?
         .execute_batch(
-            "DROP TABLE programmes;
+            "DROP INDEX variants;
+         DROP INDEX siblings;
+         ALTER TABLE media DROP COLUMN unified;
+         ALTER TABLE media DROP COLUMN parent;
+         ALTER TABLE accounts DROP COLUMN active;
+         DELETE FROM accounts WHERE id=0;
+         DROP TABLE programmes;
          DROP INDEX stations;
          ALTER TABLE accounts DROP COLUMN guide;
          ALTER TABLE accounts DROP COLUMN guided;
@@ -389,14 +398,19 @@ fn upgrades_existing_movies_without_reimporting_the_account() -> Result<()> {
         .map_err(database)?;
     let upgraded = Store::open(&db.0.file)?;
     let entry = upgraded.title(id, "movie", "12")?;
-    assert!(entry.metadata.is_empty() && !entry.enriched && entry.favorite);
-    assert_eq!(entry.position, 34.);
+    assert!(entry.metadata.is_empty() && !entry.enriched);
     assert_eq!(upgraded.urls(id, "movie", &["12"])?[0], movie.url);
     assert_eq!(entry.title, "Niebla");
     assert_eq!(
         (entry.locale.as_deref(), entry.year),
         (Some("es"), Some(2019))
     );
+    assert_eq!(
+        upgraded.initialize_accounts(Some(id))?[0].active,
+        Some(true)
+    );
+    let unified = browse(&upgraded, 0, "favorites", "", "", 0, 10)?;
+    assert_eq!(unified.items[0].position, 34.);
     assert_eq!(upgraded.accounts()?[0].live, 0);
     Ok(())
 }
@@ -741,6 +755,10 @@ fn keeps_details_languages_and_guide_across_catalog_refreshes() -> Result<()> {
     assert_eq!(air.len(), 1);
     assert_eq!(air[0].items[0].title, "Noticias");
     assert_eq!(db.schedule(id, "7")?.len(), 2);
+    let joined = browse(db, 0, "live", "", "LA 1", 0, 10)?;
+    let key = &joined.items[0].id;
+    assert_eq!(db.schedule(0, key)?.len(), 2);
+    assert_eq!(db.on_air(0, std::slice::from_ref(key))?.len(), 1);
     assert_eq!(db.unlisted(id, "6")?.as_deref(), Some("nova"));
     db.save_short_guide(id, "6", "nova", &[programme("nova", now, "Serie")])?;
     assert_eq!(db.schedule(id, "6")?[0].title, "Serie");
@@ -803,5 +821,132 @@ fn recommends_by_taste_without_repeating_or_exposing_adult_titles() -> Result<()
     let similar = db.similar(id, "movie", "0")?;
     assert!(similar.iter().all(|e| e.category == "CINE: TERROR"));
     assert!(!ids(&similar).contains(&"0"));
+    Ok(())
+}
+
+#[test]
+fn unified_library_keeps_variants_and_progress_across_sources() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let mut ids = Vec::new();
+    for n in 1..=3 {
+        let key = n.to_string();
+        let mut items = vec![
+            item("live", &key),
+            item("movie", &key),
+            item("series", &key),
+        ];
+        items[0].title = "ES: Canal Uno HD".into();
+        items[1].title = "Niebla (2019)".into();
+        items[2].title = "Costa (2020)".into();
+        if n == 2 {
+            items.push(Item {
+                title: "Niebla (1999)".into(),
+                ..item("movie", "1")
+            });
+        }
+        let id = db.save(None, &key, &source(), &items)?.id;
+        ids.push(id);
+        let mut episodes = vec![Item {
+            season: Some(1),
+            episode: Some(1),
+            ..item("episode", &key)
+        }];
+        if n == 2 {
+            episodes.push(Item {
+                season: Some(1),
+                episode: Some(2),
+                ..item("episode", "8")
+            });
+        }
+        db.save_details(id, "series", &key, Metadata::new(), &episodes)?;
+    }
+    let page = |kind| browse(db, 0, kind, "", "", 0, 10);
+    assert_eq!(page("live")?.total, 1);
+    let channel = &page("live")?.items[0].id;
+    let (feeds, urls) = db.live_sources(channel)?;
+    assert_eq!(feeds.len(), 3);
+    assert_eq!(urls[1], item("live", "2").url);
+    assert_eq!(page("movie")?.total, 2);
+    assert_eq!(page("series")?.total, 1);
+    let series = &page("series")?.items[0].id;
+    let episodes = db.episodes(0, series)?;
+    assert_eq!(episodes.len(), 2);
+    let first = &episodes[0].id;
+    assert_eq!(episodes[0].sources, 3);
+    let versions = db.variants(0, "episode", first)?;
+    assert_eq!(versions.len(), 3);
+    assert_eq!(
+        db.provider(0, "episode", first, Some(&versions[1].id))?,
+        (ids[1], "2".into())
+    );
+    db.progress(0, "episode", first, 47., 900.)?;
+    db.favorite(0, "series", series, true)?;
+    db.activate(ids[0], false)?;
+    assert_eq!(db.episodes(0, series)?[0].position, 47.);
+    assert_eq!(page("favorites")?.total, 1);
+    assert_eq!(page("continue")?.items[0].position, 47.);
+    assert!(
+        db.provider(0, "episode", first, Some(&versions[0].id))
+            .is_err()
+    );
+    db.watched(0, "episode", first, None, true)?;
+    assert_eq!(page("continue")?.items[0].episode, Some(2));
+    db.activate(ids[0], true)?;
+    assert_eq!(db.episodes(0, series)?[0].position, 900.);
+    Ok(())
+}
+
+#[test]
+fn playlist_episodes_are_playable_after_refresh_and_reopen() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let playlist = Source {
+        kind: "file".into(),
+        ..source()
+    };
+    let rows = [
+        named("movie", "12", "Costa S01E03 - Fiesta", "Series"),
+        named("movie", "15", "Costa S01E03 - Fiesta HD", "Series"),
+    ];
+    let id = db.save(None, "Playlist", &playlist, &rows)?.id;
+    let show = browse(db, 0, "series", "", "", 0, 10)?.items.remove(0);
+    let episodes = db.episodes(0, &show.id)?;
+    assert_eq!(episodes.len(), 1);
+    assert_eq!(episodes[0].sources, 2);
+    assert_eq!(db.urls(id, "episode", &["12"])?[0], rows[0].url);
+    db.progress(0, "episode", &episodes[0].id, 42., 100.)?;
+    db.save(Some(id), "Playlist", &playlist, &rows[1..])?;
+    db.activate(id, false)?;
+    let reopened = Store::open(&db.file)?;
+    assert_eq!(
+        reopened.initialize_accounts(Some(id))?[0].active,
+        Some(false)
+    );
+    assert_eq!(browse(&reopened, 0, "series", "", "", 0, 10)?.total, 0);
+    reopened.activate(id, true)?;
+    let remaining = reopened.episodes(0, &show.id)?;
+    assert_eq!(remaining[0].position, 42.);
+    assert_eq!(remaining[0].sources, 1);
+    Ok(())
+}
+
+#[test]
+fn shared_metadata_matches_translations_but_separates_conflicting_ids() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    for (title, tmdb) in [("Niebla", "12"), ("Mist", "12"), ("Niebla", "87")] {
+        db.save(
+            None,
+            title,
+            &source(),
+            &[with(
+                named("movie", "1", title, "Movies"),
+                &[("tmdb", tmdb)],
+            )],
+        )?;
+    }
+    assert_eq!(browse(db, 0, "movie", "", "", 0, 10)?.total, 2);
+    assert_eq!(browse(db, 0, "movie", "", "Mist", 0, 10)?.total, 1);
     Ok(())
 }
