@@ -315,7 +315,7 @@ fn prefix(title: &str) -> (Option<&str>, &str) {
 
 fn height(token: &str) -> Option<u16> {
     Some(match token {
-        "8k" => 4320,
+        "8k" | "4320p" => 4320,
         "4k" | "uhd" | "2160p" => 2160,
         "fhd" | "fullhd" | "1080p" | "1080i" | "1080" => 1080,
         "hd" | "720p" | "720" => 720,
@@ -354,6 +354,74 @@ fn variant(token: &str) -> bool {
             | "fiber"
             | "cable"
     )
+}
+
+/// Remove provider wrappers and technical bundles while preserving edition labels.
+/// The original provider string remains available for search and playback choices.
+#[must_use]
+pub fn clean_label(label: &str) -> String {
+    let mut rest = label.trim();
+    while let Some((tag, after)) = rest.split_once([':', '|', '┃']) {
+        let marker = tag.trim().trim_matches(['[', ']']);
+        if !matches!(marker, "VOD" | "IPTV" | "LIVE" | "TV" | "MOVIES" | "SERIES")
+            || after.trim().is_empty()
+        {
+            break;
+        }
+        rest = after.trim();
+    }
+    let mut output = String::new();
+    while let Some(start) = rest.find(['[', '(']) {
+        output.push_str(&rest[..start]);
+        let close = if rest.as_bytes()[start] == b'[' {
+            ']'
+        } else {
+            ')'
+        };
+        rest = &rest[start..];
+        let Some(end) = rest.find(close) else {
+            break;
+        };
+        let group = &rest[1..end];
+        let marks = group
+            .split([' ', '/', ',', '|'])
+            .filter(|s| !s.is_empty())
+            .map(|s| fold(s).replace(['.', '-'], ""))
+            .collect::<Vec<_>>();
+        let technical = |word: &str| {
+            variant(word)
+                || matches!(
+                    word,
+                    "webdl"
+                        | "webrip"
+                        | "bluray"
+                        | "bdrip"
+                        | "remux"
+                        | "aac"
+                        | "ac3"
+                        | "eac3"
+                        | "dts"
+                        | "10bit"
+                )
+        };
+        if !marks.is_empty() && marks.iter().all(|w| technical(w) || height(w).is_some()) {
+            if let Some(h) = marks.iter().filter_map(|s| height(s)).max() {
+                output.push_str(&format!(" [{h}p] "));
+            } else {
+                output.push(' ');
+            }
+        } else {
+            output.push_str(&rest[..=end]);
+        }
+        rest = &rest[end + 1..];
+    }
+    output.push_str(rest);
+    let cleaned = output.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cleaned.is_empty() {
+        label.trim().to_owned()
+    } else {
+        cleaned
+    }
 }
 
 /// Describe a live channel. Sources of one channel share the key.
@@ -563,6 +631,21 @@ pub fn episode_parts(label: &str) -> Option<(&str, u32, u32, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleanup_preserves_editions_and_regions() {
+        let film = title(
+            &clean_label("VOD: ES: Costa (2024) (Edición extendida) [4K WEB-DL H.265]"),
+            "",
+        );
+        assert_eq!(film.title, "Costa (Edición extendida)");
+        assert_eq!(film.height, Some(2160));
+        assert_eq!(film.year, Some(2024));
+        let live = channel(&clean_label("IPTV | ES: La 1 Canarias [1080p H.264]"), "");
+        assert_eq!(live.title, "La 1 Canarias");
+        assert_eq!(live.locale, Some("ES"));
+        assert_eq!(clean_label("It: capítulo 2"), "It: capítulo 2");
+    }
 
     #[test]
     fn groups_the_sources_of_a_channel() {

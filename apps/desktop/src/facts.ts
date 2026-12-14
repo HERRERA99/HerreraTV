@@ -107,7 +107,7 @@ const tongues = (value: string | undefined) =>
     .map((part) => (/^[a-zA-Z]{2,3}$/.test(part) ? placeName(normalize(part)) : part))
     .join(', ');
 
-function weight(bytes: number) {
+export function weight(bytes: number) {
   return bytes >= 1e9 ? decimal(bytes / 1e9) + ' GB' : decimal(bytes / 1e6, 0) + ' MB';
 }
 function size(e: Entry): Fact | null {

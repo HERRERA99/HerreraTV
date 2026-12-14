@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, message, type Account } from './api';
 import { updateGuide } from './guide';
+import { forgetLinks } from './links';
 import { Welcome } from './Welcome';
 import { Library } from './Library';
 import { Settings } from './Settings';
@@ -29,6 +30,7 @@ export function App() {
     setError('');
     try {
       setAccounts(await api.activate(a.id, !a.active));
+      forgetLinks();
       update((n) => n + 1);
     } catch (e) {
       setError(message(e));
@@ -37,6 +39,7 @@ export function App() {
     }
   }
   function replace(a: Account) {
+    forgetLinks();
     setAccounts((list) => {
       const known = list?.some((x) => x.id === a.id);
       return known ? (list ?? []).map((x) => (x.id === a.id ? a : x)) : [...(list ?? []), a];
@@ -140,8 +143,9 @@ export function App() {
   if (!first) return <Welcome saved={save} />;
   const active = accounts.filter((a) => a.active);
   const current: Account = {
-    ...(active.find((a) => a.kind === 'xtream') ?? active[0] ?? first),
+    ...(active.find((a) => a.kind === 'xtream' || a.kind === 'stremio') ?? active[0] ?? first),
     id: 0,
+    streamAddons: active.filter((a) => a.resources?.includes('stream')),
     name:
       active.length === 1 ? (active[0]?.name ?? '') : String(active.length) + ' fuentes activas',
   };

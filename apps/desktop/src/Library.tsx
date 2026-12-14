@@ -26,6 +26,7 @@ import { TitlePage } from './TitlePage';
 import { Channels } from './Channels';
 import { Brand } from './Welcome';
 import { Player, type Queue } from './Player';
+import { SourcePicker } from './Streams';
 
 const sections = { home: 'Inicio', ...types, settings: 'Ajustes' };
 type View = Filter | 'home' | 'settings';
@@ -55,6 +56,8 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
   const [trail, follow] = useState<Entry[]>([]);
   const detail = trail.at(-1) ?? null;
   const [playing, play] = useState<Queue | null>(null);
+  // Playback that waits for a source.
+  const [asking, ask] = useState<Queue | null>(null);
   const main = useRef<HTMLElement>(null);
   const opening = useRef(false);
   const id = account.id;
@@ -80,6 +83,7 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
   useEffect(() => {
     if (!detail || playing) return;
     const key = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape' || (event.altKey && event.key === 'ArrowLeft')) {
         event.preventDefault();
         back();
@@ -100,6 +104,13 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
     if (main.current) main.current.scrollTop = 0;
   }
 
+  const choosable = (item: Entry) =>
+    item.kind !== 'live' && (item.sources > 1 || !!account.streamAddons?.length);
+  function launch(queue: Queue) {
+    if (choosable(queue.item)) ask(queue);
+    else play(queue);
+  }
+
   async function start(item: Entry, items: Entry[], listing?: Listing, fromStart = false) {
     if (opening.current) return;
     if (item.kind === 'episode' && item.seriesId && !items.some((x) => x.seriesId && x !== item)) {
@@ -113,7 +124,7 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
     }
     const filtered = items.filter((x) => x.kind === item.kind);
     const list = filtered.some((x) => x.id === item.id) ? filtered : [item];
-    play({
+    launch({
       item,
       items: list,
       index: list.findIndex((x) => x.id === item.id),
@@ -196,7 +207,7 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
             <Browse
               key={navigation}
               id={id}
-              remote={account.kind === 'xtream'}
+              remote={account.kind === 'xtream' || account.kind === 'stremio'}
               seed={seed}
               view={view}
               revision={revision + generation}
@@ -215,12 +226,34 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
           )}
         </main>
       </div>
+      {asking && (
+        <SourcePicker
+          account={account}
+          item={asking.item}
+          start={asking.start}
+          close={() => {
+            ask(null);
+          }}
+          play={(item) => {
+            // Keep the choice in the queue, for coming back to this episode.
+            const items = asking.items.map((e, i) => (i === asking.index ? item : e));
+            ask(null);
+            play({ ...asking, item, items });
+          }}
+        />
+      )}
       {playing && (
         <Player
           account={id}
           queue={playing}
           close={() => {
             play(null);
+            reload((n) => n + 1);
+          }}
+          choosable={choosable}
+          choose={(queue) => {
+            play(null);
+            ask(queue);
             reload((n) => n + 1);
           }}
         />

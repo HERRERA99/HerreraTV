@@ -4,6 +4,7 @@ import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { App } from './App';
 import { episodeLabel, resumeAt, time, type Account, type Entry, type Listing } from './api';
 import { trackName } from './labels';
+import { forgetLinks } from './links';
 import { codes, normalize, placeName } from './languages';
 import { prefer } from './preferences';
 import { diagnose, type Status } from './stream';
@@ -123,6 +124,8 @@ function fallback(command: string, args: Args): unknown {
     case 'clear_history':
     case 'refresh_guide':
       return 0;
+    case 'check_link':
+      return { delay: 120, size: null };
     case 'recommend':
     case 'similar':
     case 'variants':
@@ -151,10 +154,17 @@ const actions = () => called('control').filter((a) => a.action !== 'status');
 
 beforeEach(() => {
   localStorage.clear();
+  forgetLinks();
   prefer({ language: 'es', subtitles: '', auto: true, grouped: true, safe: true });
   calls = [];
   accounts = [account];
   status = playing;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   Element.prototype.scrollIntoView = () => undefined;
   Object.assign(globalThis, { isTauri: true });
   serve((command, args) => {
@@ -696,7 +706,7 @@ it('enables a second source without leaving settings or replacing the first', as
   expect(called('activate')).toEqual([{ id: 8, active: true }]);
 });
 
-it('resumes the shared movie checkpoint on a chosen provider', async () => {
+it('asks for the source on play, shows which ones work and resumes the shared checkpoint', async () => {
   const film = entry({ sources: 2, position: 82, duration: 900, enriched: true });
   serve((command, args) => {
     if (command === 'browse' && listing(args).kind === 'movie')
@@ -704,18 +714,190 @@ it('resumes the shared movie checkpoint on a chosen provider', async () => {
     if (command === 'title_info') return { item: film, episodes: [] };
     if (command === 'variants')
       return [entry({ id: '7:1', label: 'Salón' }), entry({ id: '8:42', label: 'Segunda' })];
+    if (command === 'check_link')
+      // Rust commands reject with stable codes instead of Error objects.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      return args.variant === '7:1' ? Promise.reject('gone') : { delay: 90, size: 2_100_000_000 };
     return undefined;
   });
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Películas' }));
   fireEvent.click(await screen.findByRole('button', { name: /Abismo/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /Otras versiones/ }));
-  fireEvent.change(await screen.findByRole('combobox', { name: /Reproducir versión/ }), {
-    target: { value: '8:42' },
-  });
+  expect(screen.queryByText(/Otras versiones/)).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: /Continuar/ }));
+  const picker = within(await screen.findByRole('dialog', { name: 'Elegir fuente' }));
+  expect(await picker.findByRole('button', { name: /Salón.*Enlace caído/ })).toBeVisible();
+  expect(called('play')).toHaveLength(0);
+  fireEvent.click(await picker.findByRole('button', { name: /Segunda.*Disponible.*2,1 GB/ }));
   await waitFor(() => {
     expect(called('play')[0]).toMatchObject({
       request: { id: 0, media: '1', variant: '8:42', start: 82 },
     });
   });
+});
+
+it('reviews the manifest before saving an addon', async () => {
+  accounts = [];
+  serve((command) => {
+    if (command === 'inspect_addon')
+      return { name: 'Cinema', resources: ['catalog', 'meta', 'stream', 'subtitles'] };
+    if (command === 'connect') return { ...account, kind: 'stremio', name: 'Cinema' };
+    return undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText('Addon de Stremio'));
+  const url = 'https://demo.invalid/private/manifest.json';
+  fireEvent.change(screen.getByPlaceholderText('https://ejemplo.com/manifest.json'), {
+    target: { value: url },
+  });
+  fireEvent.click(screen.getByText('Revisar addon'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Subtítulos');
+  expect(called('connect')).toHaveLength(0);
+  fireEvent.click(screen.getByText('Instalar addon'));
+  await screen.findByRole('navigation');
+  expect(called('connect')[0]).toMatchObject({ name: 'Cinema', source: { kind: 'stremio', url } });
+  expect(JSON.stringify(localStorage)).not.toContain('private');
+});
+
+const provider: Account = {
+  ...account,
+  kind: 'stremio',
+  resources: ['stream'],
+  name: 'Cinema',
+  id: 88,
+};
+
+it('chooses a torrent for an IPTV movie after confirming a Cinemeta match', async () => {
+  accounts = [
+    account,
+    provider,
+    { ...provider, id: 89, name: 'Extra' },
+    { ...provider, id: 90, active: false },
+  ];
+  const film = entry({ position: 82, duration: 900, enriched: true });
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'movie')
+      return { items: [film], total: 1, categories: [] };
+    if (command === 'title_info') return { item: film, episodes: [] };
+    if (command === 'search_cinemeta') return [{ name: 'Abismo', year: '2024', id: 'tt12345' }];
+    if (command === 'addon_choices')
+      return args.addon === 88
+        ? [{ key: 34, torrent: true, label: '1080p ESP', seeds: 45, onDemand: false }]
+        : [];
+    return undefined;
+  });
+  render(<App />);
+  await card('Abismo');
+  fireEvent.click(await screen.findByRole('button', { name: /Continuar/ }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Buscar' }),
+  );
+  fireEvent.click(await screen.findByText(/2024 · tt12345/));
+  expect(await screen.findByText('Sin resultados para este título.')).toBeVisible();
+  expect(called('addon_choices').map((a) => a.addon)).toEqual([88, 89]);
+  expect(screen.getByRole('button', { name: /1080p ESP.*45 semillas/ })).toBeVisible();
+  expect(called('check_link')).toHaveLength(0);
+  fireEvent.click(await screen.findByText('1080p ESP'));
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '1', start: 82, stream: 34 } });
+  });
+});
+
+it('prefers regular episodes and queries the chosen IPTV episode using its series ID', async () => {
+  accounts = [account, provider];
+  const series = entry({
+    id: '5',
+    kind: 'series',
+    title: 'Faro',
+    enriched: true,
+    metadata: { imdb: 'tt789' },
+  });
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'series')
+      return { items: [series], total: 1, categories: [] };
+    if (command === 'title_info')
+      return {
+        item: series,
+        episodes: [entry({ ...chapters[0], id: 'special', season: 0 }), ...chapters],
+      };
+    if (command === 'addon_choices')
+      return [{ key: 45, label: 'HD', torrent: false, seeds: null, onDemand: true }];
+    return undefined;
+  });
+  render(<App />);
+  await card('Faro');
+  expect(await screen.findByText('Ver T1 · E1')).toBeVisible();
+  fireEvent.click(await screen.findByText('Capítulo 2'));
+  // Opening these links may start work in the add-on, so it waits to be asked.
+  expect(await screen.findByRole('button', { name: /HD.*Sin comprobar/ })).toBeVisible();
+  expect(called('check_link')).toHaveLength(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Comprobar enlaces' }));
+  expect(await screen.findByRole('button', { name: /HD.*Disponible/ })).toBeVisible();
+  expect(called('check_link')).toEqual([{ kind: 'episode', media: '12', stream: 45 }]);
+  fireEvent.click(screen.getByText('Directo'));
+  expect(called('addon_choices')[0]).toMatchObject({
+    video: 'tt789:1:2',
+    media: '12',
+    kind: 'episode',
+  });
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '12', stream: 45 } });
+  });
+});
+
+it('offers another source after a failure and remembers which one failed', async () => {
+  const film = entry({ sources: 3, enriched: true });
+  let running = 0;
+  let most = 0;
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'movie')
+      return { items: [film], total: 1, categories: [] };
+    if (command === 'title_info') return { item: film, episodes: [] };
+    if (command === 'variants')
+      return ['7:1', '7:2', '7:3'].map((id) => entry({ id, label: 'Versión ' + id }));
+    if (command === 'check_link') {
+      most = Math.max(most, ++running);
+      return Promise.resolve().then(() => {
+        running--;
+        return { delay: 4000, size: null };
+      });
+    }
+    return undefined;
+  });
+  status = { ...playing, state: 'error', error: 'source', position: 0 };
+  render(<App />);
+  await card('Abismo');
+  fireEvent.click(await screen.findByRole('button', { name: 'Reproducir' }));
+  await waitFor(() => {
+    expect(screen.getAllByRole('button', { name: /Versión.*Lento.*4 s/ })).toHaveLength(3);
+  });
+  // Accounts often allow a single connection.
+  expect(most).toBe(1);
+  fireEvent.click(screen.getByRole('button', { name: /Versión 7:2/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Elegir otra fuente' }));
+  expect(
+    await screen.findByRole('button', { name: /Versión 7:2.*Falló al reproducir/ }),
+  ).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Reproductor' })).toBeNull();
+  // What is known is not asked again.
+  expect(called('check_link')).toHaveLength(3);
+  status = playing;
+  fireEvent.click(screen.getByRole('button', { name: /Versión 7:3/ }));
+  await waitFor(() => {
+    expect(called('play')[1]).toMatchObject({ request: { variant: '7:3' } });
+  });
+});
+
+it('keeps the season on screen when the choice of a source is cancelled', async () => {
+  accounts = [account, provider];
+  render(<App />);
+  await card('Faro');
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Temporada' }), {
+    target: { value: '2' },
+  });
+  fireEvent.click(screen.getByText('Otro capítulo'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cerrar fuentes' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('Otro capítulo')).toBeVisible();
+  expect(called('play')).toHaveLength(0);
 });

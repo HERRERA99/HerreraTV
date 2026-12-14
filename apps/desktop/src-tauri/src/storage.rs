@@ -52,6 +52,7 @@ pub(crate) struct Account {
     /// Last successful guide import in Unix seconds, or zero.
     pub(crate) guided: i64,
     pub(crate) active: Option<bool>,
+    pub(crate) resources: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -87,10 +88,11 @@ pub(crate) struct Entry {
     pub(crate) sources: u32,
 }
 
-const ACCOUNTS: &str = "SELECT id, name, kind, updated,
+const ACCOUNTS: &str =
+    "SELECT id, name, CASE WHEN addon IS NOT NULL THEN 'stremio' ELSE kind END, updated,
     (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='live'),
     (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='movie'),
-    (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='series'), guided, active
+    (SELECT COUNT(*) FROM media WHERE account=a.id AND kind='series'), guided, active, addon
     FROM accounts a";
 
 fn account(row: &Row<'_>) -> rusqlite::Result<Account> {
@@ -104,6 +106,12 @@ fn account(row: &Row<'_>) -> rusqlite::Result<Account> {
         series: row.get(6)?,
         guided: row.get(7)?,
         active: row.get(8)?,
+        resources: row
+            .get::<_, Option<String>>(9)?
+            .unwrap_or_default()
+            .split_terminator(',')
+            .map(str::to_owned)
+            .collect(),
     })
 }
 
@@ -167,6 +175,17 @@ fn entry(row: &Row<'_>) -> rusqlite::Result<Entry> {
 
 fn artwork_secrets(source: &Source) -> Vec<String> {
     let mut secrets = vec![source.username.clone(), source.password.clone()];
+    if source.kind == "stremio"
+        && let Ok(url) = Url::parse(&source.url)
+    {
+        secrets.extend(
+            url.path_segments()
+                .into_iter()
+                .flatten()
+                .filter(|s| s.len() > 12)
+                .map(str::to_owned),
+        );
+    }
     if source.kind == "url"
         && let Ok(url) = Url::parse(&source.url)
     {
@@ -416,7 +435,7 @@ impl Store {
             0 => tx
                 .execute_batch(include_str!("storage/001.sql"))
                 .map_err(database)?,
-            1..=5 => (),
+            1..=6 => (),
             _ => return Err("database"),
         }
         if version < 2 {
@@ -438,6 +457,13 @@ impl Store {
             library::playlist_episodes(&tx, None)?;
             library::index(&tx, None, None)?;
             library::migrate_activity(&tx)?;
+        }
+        if version < 6 {
+            tx.execute_batch("ALTER TABLE accounts ADD COLUMN addon TEXT; PRAGMA user_version=6;")
+                .map_err(database)?;
+            if version >= 4 {
+                derive::backfill(&tx)?;
+            }
         }
         tx.commit().map_err(database)?;
         Ok(store)
@@ -472,11 +498,28 @@ impl Store {
         source: &Source,
         items: &[Item],
     ) -> Result<Account> {
+        self.save_catalog(id, name, source, items, None)
+    }
+
+    pub(crate) fn save_catalog(
+        &self,
+        id: Option<i64>,
+        name: &str,
+        source: &Source,
+        items: &[Item],
+        resources: Option<&[String]>,
+    ) -> Result<Account> {
+        let addon = resources.map(|list| list.join(","));
+        let kind = if addon.is_some() {
+            "url"
+        } else {
+            source.kind.as_str()
+        };
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 128 {
             return Err("invalid");
         }
-        if items.is_empty() {
+        if items.is_empty() && addon.is_none() {
             return Err("empty");
         }
         let mut db = self.connect()?;
@@ -510,7 +553,7 @@ impl Store {
             }
             tx.execute(
                 "UPDATE accounts SET name=?1, kind=?2, updated=unixepoch() WHERE id=?3",
-                params![name, source.kind, id],
+                params![name, kind, id],
             )
             .map_err(database)?;
             tx.execute(
@@ -522,20 +565,25 @@ impl Store {
         } else {
             tx.execute(
                 "INSERT INTO accounts(name,kind,updated,vault) VALUES(?1,?2,unixepoch(),?3)",
-                params![name, source.kind, Vault::create(source)?],
+                params![name, kind, Vault::create(source)?],
             )
             .map_err(database)?;
             tx.last_insert_rowid()
         };
-        if source.kind != "xtream" {
+        if matches!(source.kind.as_str(), "url" | "file") {
             tx.execute(
                 "DELETE FROM media WHERE account=?1 AND kind='episode'",
                 [id],
             )
             .map_err(database)?;
         }
+        tx.execute(
+            "UPDATE accounts SET addon=?2 WHERE id=?1",
+            params![id, addon],
+        )
+        .map_err(database)?;
         insert_items(&tx, id, &vault(&tx, id)?, None, items, &kept)?;
-        if source.kind != "xtream" {
+        if matches!(source.kind.as_str(), "url" | "file") {
             library::playlist_episodes(&tx, Some(id))?;
         }
         if same_source {

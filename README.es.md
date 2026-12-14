@@ -21,9 +21,42 @@ El instalador local generado con `pnpm build` ya incluye libmpv. Si vas a ejecut
 3. En **Películas** y **Series**, filtra por género, idioma, año, nota, calidad o estado y elige el orden. Pulsa una portada para abrir su ficha.
 4. En una serie, elige la temporada y pulsa un episodio. Al salir del reproductor vuelves a la ficha. Pulsa **Volver**, Esc o Alt + ← para recuperar la búsqueda y la posición en el catálogo.
 
+## Addons de Stremio
+
+Desde **Ajustes → Añadir fuente → Addon de Stremio**, pega el enlace a `manifest.json`,
+pulsa **Revisar addon** y comprueba sus funciones antes de instalarlo. Puedes activar
+varios addons para combinar catálogos, fichas, reproducción y subtítulos.
+
+Se importa la página inicial de hasta 24 catálogos compatibles por addon. También
+puedes instalar un proveedor que solo ofrezca streams. Al reproducir una película o
+un episodio, sus enlaces aparecen junto a las versiones de tus cuentas y listas.
+Si falta el ID de IMDb, busca el título en Cinemeta y confirma la coincidencia o
+escribe el ID (por ejemplo, `tt0944947`). La elección se guarda en el dispositivo.
+Puedes cambiarla y ajustar la temporada y el episodio antes de elegir fuente.
+
+Los addons activos reciben el identificador de la película o episodio. La búsqueda
+por nombre envía el texto a Cinemeta. Elige un enlace HTTP(S) directo (incluidos
+los que resuelva tu addon con Debrid) o un torrent. El progreso se comparte con
+la versión IPTV. Los torrents se descargan en una carpeta temporal y exponen tu IP
+a otros participantes. La disponibilidad depende de los pares conectados. Usa
+fuentes de confianza y comprueba que tienes permiso para reproducir el contenido.
+
+## Elegir fuente
+
+Si hay más de una forma de reproducir un título, al pulsar **Reproducir** eliges entre
+todas. Junto a cada enlace verás su estado:
+
+- **Disponible**, **Lento**, **No responde**, **Enlace caído**, **Acceso rechazado** o **No es un vídeo**. La aplicación pide el principio del archivo y cierra la conexión. Que responda no garantiza que el contenido sea el correcto.
+- **Semillas** en los torrents, según los datos del addon. No se comprueban.
+- **Sin comprobar** en los enlaces que prepara el propio addon, como los de Debrid, porque abrirlos puede añadirlos a tu cuenta. Pulsa **Comprobar enlaces** si quieres hacerlo.
+
+Cada cuenta se comprueba de una en una para respetar su límite de conexiones. Si un
+enlace falla al reproducir, pulsa **Elegir otra fuente**. El que ha fallado queda marcado.
+
 ## Qué puedes hacer
 
-- **Biblioteca conjunta.** Cada canal, película, serie o episodio coincidente aparece una vez. Pulsa **S** en directo o **Otras versiones** en una película o episodio para elegir la fuente. El progreso y los favoritos se comparten entre versiones. Al actualizar se mantiene activa la última cuenta seleccionada.
+- **Nombres.** Se limpian prefijos como `VOD:` y etiquetas como `[1080p HEVC]`. El nombre original sigue disponible en la búsqueda y al elegir la versión.
+- **Biblioteca conjunta.** Cada canal, película, serie o episodio coincidente aparece una vez. Pulsa **S** en directo para cambiar de fuente. En películas y episodios se elige al reproducir. El progreso y los favoritos se comparten entre versiones. Al actualizar se mantiene activa la última cuenta seleccionada.
 
 - **[Canales](assets/channels.jpg).** Cada canal aparece una sola vez aunque la lista lo repita en varias calidades. Verás su país, el programa que se emite ahora, cuánto le queda y el siguiente. La guía se actualiza sola cada seis horas si tu proveedor la ofrece.
 - **Cambio automático de fuente.** Si una fuente se corta, se para o está a punto de quedarse sin datos, la reproducción sigue con otra. Pulsa S para elegirla tú o para desactivar el cambio.

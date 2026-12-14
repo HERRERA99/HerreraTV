@@ -46,3 +46,8 @@ codegen-units = 1
 lto = "thin"
 strip = "symbols"
 panic = "abort"
+
+# librqbit-utp 0.7 requires ringbuf 0.4. Use the fixed implementation of
+# Consumer::skip (RUSTSEC-2026-0293) until upstream accepts 0.5.
+[patch.crates-io]
+ringbuf = { path = "compat/ringbuf" }

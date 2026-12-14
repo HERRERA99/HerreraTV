@@ -2,15 +2,57 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { preferences } from './preferences';
 
-export type SourceKind = 'xtream' | 'url' | 'file';
+export type SourceKind = 'xtream' | 'url' | 'file' | 'stremio';
+export interface AddonInfo {
+  name: string;
+  resources: string[];
+}
+export function addonCapabilities(resources: string[]) {
+  const labels: Record<string, string> = {
+    catalog: 'Catálogo',
+    meta: 'Fichas',
+    stream: 'Proveedor de streams',
+    subtitles: 'Subtítulos',
+  };
+  return resources
+    .map((key) => labels[key])
+    .filter(Boolean)
+    .join(' · ');
+}
 export interface Source {
   kind: SourceKind;
   url: string;
   username: string;
   password: string;
 }
+export interface Choice {
+  key: number;
+  label: string;
+  torrent: boolean;
+  /** Reported by the add-on. */
+  seeds: number | null;
+  /** The add-on prepares the link when it is opened, which may have side effects. */
+  onDemand: boolean;
+}
+/** Answer of a working link. */
+export interface Reach {
+  /** Milliseconds until the first bytes arrived. */
+  delay: number;
+  size: number | null;
+}
+export interface Candidate {
+  id: string;
+  name: string;
+  year: string;
+}
+export interface Addon {
+  id: number;
+  name: string;
+}
 export interface Account {
+  streamAddons?: Addon[];
   active: boolean;
+  resources?: string[];
   id: number;
   name: string;
   kind: SourceKind;
@@ -32,6 +74,8 @@ export type MediaKind = 'live' | 'movie' | 'series' | 'episode';
 export type Filter = Exclude<MediaKind, 'episode'> | 'favorites' | 'recent' | '';
 export type Metadata = Record<string, string | undefined>;
 export interface Entry {
+  stream?: number;
+  torrent?: boolean;
   variant?: string;
   metadata?: Metadata;
   enriched?: boolean;
@@ -141,9 +185,24 @@ export const types = {
   recent: 'Historial',
   '': 'Buscar',
 };
-export const sources = { xtream: 'Xtream Codes', url: 'URL M3U', file: 'Archivo M3U' };
+export const sources = {
+  stremio: 'Addon de Stremio',
+  xtream: 'Xtream Codes',
+  url: 'URL M3U',
+  file: 'Archivo M3U',
+};
 
 const messages: Record<string, string> = {
+  stream_expired: 'La fuente ha caducado o está desactivada. Elige otra fuente.',
+  torrent_start: 'No se pudo iniciar el motor de torrents.',
+  torrent_disk: 'No se pudo preparar la descarga temporal. Comprueba el espacio disponible.',
+  torrent_timeout:
+    'No se recibieron los datos del torrent a tiempo. Prueba otra fuente con más semillas.',
+  torrent_metadata: 'No se pudo obtener la información del torrent. Prueba otra fuente.',
+  torrent_file: 'El archivo solicitado no está en el torrent.',
+  invalid_addon: 'El manifiesto o la respuesta del addon no es compatible.',
+  unsupported_stream:
+    'Los addons no ofrecen enlaces directos para esta acción. Elige la fuente al reproducir.',
   invalid_source: 'Comprueba la dirección, el usuario y la contraseña.',
   unauthorized: 'Acceso rechazado. Comprueba los datos y la vigencia de tu cuenta.',
   network: 'No se pudo contactar con el proveedor. Revisa la dirección y tu conexión.',
@@ -160,6 +219,7 @@ const messages: Record<string, string> = {
   busy: 'Hay otra operación en curso. Espera a que termine.',
   runtime: 'No se encuentra libmpv. Ejecuta scripts/prepare-player.ps1 y vuelve a intentarlo.',
   source: 'La emisión no está disponible. Prueba otro canal o actualiza la fuente.',
+  link: 'Este enlace no se puede reproducir. Prueba otra fuente o vuelve a intentarlo.',
   player: 'No se ha podido iniciar la reproducción.',
   no_guide: 'Esta fuente no ofrece una guía de programación.',
   invalid_guide: 'No se ha podido leer la guía de programación del proveedor.',
@@ -169,6 +229,14 @@ export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)
     ? (messages[error] ?? 'Error')
     : 'No se pudo completar la operación. Vuelve a intentarlo.';
+}
+/** The same entry before choosing a source. */
+export function unchosen(e: Entry): Entry {
+  const rest = { ...e };
+  delete rest.variant;
+  delete rest.stream;
+  delete rest.torrent;
+  return rest;
 }
 export const mediaKey = (e: Entry) => e.kind + '-' + e.id;
 export function time(seconds: number) {
@@ -206,6 +274,17 @@ export interface Track {
 }
 
 export const api = {
+  searchCinemeta: (kind: string, name: string) =>
+    invoke<Candidate[]>('search_cinemeta', { kind, name }),
+  addonChoices: (addon: number, item: Entry, video: string) =>
+    invoke<Choice[]>('addon_choices', { addon, kind: item.kind, media: item.id, video }),
+  checkLink: (e: Entry) =>
+    invoke<Reach>('check_link', {
+      kind: e.kind,
+      media: e.id,
+      ...(e.stream ? { stream: e.stream } : { variant: e.variant }),
+    }),
+  inspectAddon: (url: string) => invoke<AddonInfo>('inspect_addon', { url }),
   accounts: () =>
     isTauri()
       ? invoke<Account[]>('accounts', {
@@ -240,7 +319,12 @@ export const api = {
   categoryRows: (id: number, groups: [CatalogKind, string][]) =>
     invoke<Entry[][]>('category_rows', { id, groups, safe: preferences().safe }),
   title: (id: number, kind: CatalogKind, media: string, refresh = false) =>
-    invoke<{ item: Entry; episodes: Entry[] }>('title_info', { id, kind, media, refresh }),
+    invoke<{ item: Entry; episodes: Entry[]; stremio: boolean }>('title_info', {
+      id,
+      kind,
+      media,
+      refresh,
+    }),
   favorite: (id: number, e: Entry) =>
     invoke<null>('favorite', { id, kind: e.kind, media: e.id, value: !e.favorite }),
   progress: (id: number, e: Entry, position: number, duration: number) =>

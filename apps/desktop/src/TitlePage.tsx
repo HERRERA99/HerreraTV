@@ -25,7 +25,7 @@ import {
   type Account,
   type Entry,
 } from './api';
-import { Episodes, Versions } from './Episodes';
+import { Episodes } from './Episodes';
 import { badges, runtime } from './facts';
 import { Flag } from './Flags';
 import { decimal, remaining } from './labels';
@@ -127,7 +127,7 @@ export function TitlePage({
 }: Props) {
   const series = initial.kind !== 'movie';
   const media = initial.seriesId ?? initial.id;
-  const remote = account.kind === 'xtream';
+  const remote = account.kind === 'xtream' || account.kind === 'stremio';
   const [item, setItem] = useState<Entry>(
     initial.kind === 'episode'
       ? {
@@ -152,6 +152,7 @@ export function TitlePage({
   const handled = useRef(0);
   const notifyChange = useEffectEvent(changed);
   const [returned, setReturned] = useState(false);
+  const [watching, watch] = useState(playing);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -226,6 +227,7 @@ export function TitlePage({
       : undefined) ??
     (latest && finished(latest) ? episodes[episodes.indexOf(latest) + 1] : latest) ??
     episodes.find((e) => resumeAt(e) > 0) ??
+    episodes.find((e) => e.season !== 0 && !finished(e)) ??
     episodes.find((e) => !finished(e)) ??
     episodes[0];
   const selected =
@@ -235,9 +237,15 @@ export function TitlePage({
     ? (list.find((e) => e === preferred) ?? list.find((e) => resumeAt(e) > 0) ?? list[0])
     : item;
   const seen = series ? episodes.length > 0 && episodes.every(finished) : finished(item);
+  // Choosing a source may be cancelled, so only playback moves the page to what comes next.
+  if (playing !== watching) {
+    watch(playing);
+    if (playing) {
+      setReturned(true);
+      select(null);
+    }
+  }
   function play(entry: Entry, restart = false) {
-    setReturned(true);
-    select(null);
     start(entry, episodes, restart);
   }
   async function check() {
@@ -339,7 +347,6 @@ export function TitlePage({
                     : 'Reproducir'}
               </button>
             )}
-            {!series && <Versions account={account.id} item={item} play={play} />}
             <button
               aria-pressed={item.favorite}
               disabled={saving}
@@ -426,7 +433,6 @@ export function TitlePage({
       </section>
       {series && !(error && !episodes.length) && (
         <Episodes
-          account={account.id}
           episodes={episodes}
           season={selected}
           metadata={m}

@@ -48,5 +48,7 @@ See [milestones](ROADMAP.md) for order and [product constraints](SPECIFICATION.m
 - [ ] LIB-17 · Artwork cache and opt-in metadata enrichment
 - [x] SRC-10 · Multiple accounts and subscription information
 - [x] SRC-11 · [Multiple active sources and unified library](features/SRC-11-multiple-sources.md)
+- [x] LIB-21 · Provider prefix and technical label cleanup with original-name search
+- [ ] SRC-12 · Stremio add-ons · Manifest preview, default catalog pages, metadata, direct streams and subtitles implemented. Real-provider verification pending.
 - [ ] SYS-08 · Sanitized diagnostics and regression testing
 - [ ] SYS-10 · Verified installer, upgrades, licensing and release guide

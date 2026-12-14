@@ -11,10 +11,19 @@ import {
   Link2,
   LockKeyhole,
   Server,
+  Puzzle,
 } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
 import logo from '../../../assets/logo.svg';
-import { api, message, sources, type Account, type SourceKind } from './api';
+import {
+  addonCapabilities,
+  api,
+  message,
+  sources,
+  type Account,
+  type AddonInfo,
+  type SourceKind,
+} from './api';
 
 export function Brand() {
   return (
@@ -27,6 +36,7 @@ export function Brand() {
 const choices = [
   { kind: 'xtream', Icon: Server, caption: 'Servidor, usuario y contraseña' },
   { kind: 'url', Icon: Link2, caption: 'Enlace a una lista de canales' },
+  { kind: 'stremio', Icon: Puzzle, caption: 'Catálogos, fichas, reproducción y subtítulos' },
   { kind: 'file', Icon: FileText, caption: 'Desde este equipo · M3U o M3U8' },
 ] as const;
 export function Welcome({
@@ -43,6 +53,7 @@ export function Welcome({
   const [url, setUrl] = useState('');
   const [username, setUser] = useState('');
   const [password, setPass] = useState('');
+  const [addon, preview] = useState<AddonInfo | null>(null);
   const [visible, show] = useState(false);
   const [busy, wait] = useState(false);
   const [error, setError] = useState('');
@@ -52,6 +63,7 @@ export function Welcome({
       return;
     }
     select(null);
+    preview(null);
     setUrl('');
     setUser('');
     setPass('');
@@ -75,13 +87,24 @@ export function Welcome({
       setError('Abre HerreraTV en Windows para conectar una fuente.');
       return;
     }
-    if (!name.trim() || !url.trim() || (kind === 'xtream' && (!username.trim() || !password))) {
+    if (
+      (!(kind === 'stremio' && !addon) && !name.trim()) ||
+      !url.trim() ||
+      (kind === 'xtream' && (!username.trim() || !password))
+    ) {
       setError('Completa todos los campos.');
       return;
     }
     wait(true);
     setError('');
     try {
+      if (kind === 'stremio' && !addon) {
+        const info = await api.inspectAddon(url.trim());
+        preview(info);
+        if (!name.trim()) setName(info.name.slice(0, 80));
+        wait(false);
+        return;
+      }
       saved(
         await api.connect(
           name.trim(),
@@ -148,7 +171,7 @@ export function Welcome({
                 Nombre de la fuente
                 <input
                   autoFocus
-                  required
+                  required={kind !== 'stremio' || !!addon}
                   maxLength={80}
                   value={name}
                   onChange={(e) => {
@@ -164,24 +187,31 @@ export function Welcome({
                 </button>
               ) : (
                 <label>
-                  {kind === 'url' ? 'URL de la lista' : 'Dirección del servidor'}
+                  {kind === 'stremio'
+                    ? 'URL del manifiesto'
+                    : kind === 'url'
+                      ? 'URL de la lista'
+                      : 'Dirección del servidor'}
                   <div className="secret">
                     <input
                       required
-                      type={kind === 'url' && !visible ? 'password' : 'text'}
+                      type={kind !== 'xtream' && !visible ? 'password' : 'text'}
                       spellCheck={false}
                       autoCapitalize="off"
                       value={url}
                       onChange={(e) => {
+                        preview(null);
                         setUrl(e.target.value);
                       }}
                       placeholder={
-                        kind === 'url'
-                          ? 'https://ejemplo.com/lista.m3u'
-                          : 'https://servidor.com:8443'
+                        kind === 'stremio'
+                          ? 'https://ejemplo.com/manifest.json'
+                          : kind === 'url'
+                            ? 'https://ejemplo.com/lista.m3u'
+                            : 'https://servidor.com:8443'
                       }
                     />
-                    {kind === 'url' && reveal()}
+                    {kind !== 'xtream' && reveal()}
                   </div>
                 </label>
               )}
@@ -222,16 +252,29 @@ export function Welcome({
                   HTTP transmite los datos sin cifrar. Usa HTTPS si tu proveedor lo admite.
                 </small>
               )}
+              {addon && (
+                <p role="status">
+                  <strong>{addon.name}</strong>
+                  <br />
+                  {addonCapabilities(addon.resources)}
+                </p>
+              )}
               {error && <div role="alert">{error}</div>}
               <button type="submit" className="primary">
                 {busy ? (
                   <>
                     <i className="spin" />
-                    Importando catálogo…
+                    {kind === 'stremio' && !addon
+                      ? 'Consultando manifiesto…'
+                      : 'Importando catálogo…'}
                   </>
                 ) : (
                   <>
-                    Conectar y guardar
+                    {kind === 'stremio'
+                      ? addon
+                        ? 'Instalar addon'
+                        : 'Revisar addon'
+                      : 'Conectar y guardar'}
                     <ArrowRight size={19} />
                   </>
                 )}

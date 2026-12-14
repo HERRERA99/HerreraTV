@@ -40,6 +40,7 @@ import {
   message,
   resumeAt,
   time,
+  unchosen,
   type Entry,
   type Listing,
   type Track,
@@ -49,6 +50,7 @@ import { Flag } from './Flags';
 import { trackName } from './labels';
 import { normalize, playerCodes } from './languages';
 import { useSchedule } from './guide';
+import { reportFailure } from './links';
 import { Airing, Schedule, SourceList } from './LivePanels';
 import { preferences } from './preferences';
 import { diagnose, switched, type Status } from './stream';
@@ -67,6 +69,10 @@ interface Props {
   account: number;
   queue: Queue;
   close: () => void;
+  /** Whether a title has other sources to offer. */
+  choosable: (item: Entry) => boolean;
+  /** Close the player and choose another source. */
+  choose: (queue: Queue) => void;
 }
 
 const IDLE = 3000;
@@ -96,7 +102,7 @@ const keepFocus = (e: MouseEvent) => {
   e.preventDefault();
 };
 
-export function Player({ account, queue, close }: Props) {
+export function Player({ account, queue, close, choosable, choose }: Props) {
   const [current, advance] = useState(queue);
   const [attempt, retry] = useState(0);
   // The channel watched before this one, to jump between two of them.
@@ -111,6 +117,8 @@ export function Player({ account, queue, close }: Props) {
       account={account}
       queue={current}
       close={close}
+      choosable={choosable}
+      choose={choose}
       change={change}
       previous={previous}
       retry={(start) => {
@@ -133,6 +141,8 @@ function Playback({
   account,
   queue,
   close,
+  choosable,
+  choose: reselect,
   change,
   previous,
   retry,
@@ -253,10 +263,10 @@ function Playback({
     wake();
     action('fullscreen');
   }
-  function exit() {
+  function exit(then = close) {
     closed.current = true;
     void control(session.current, 'exit').catch(() => undefined);
-    close();
+    then();
   }
   function seek(n: number) {
     if (!canSeek) return;
@@ -353,7 +363,10 @@ function Playback({
   }
 
   const receive = useEffectEvent((s: Status) => {
-    if (s.error || s.state === 'error') setError(message(s.error ?? 'player'));
+    if (s.error || s.state === 'error') {
+      setError(message(s.error === 'source' && !live ? 'link' : (s.error ?? 'player')));
+      reportFailure(item, s.error);
+    }
     if (
       target !== null &&
       (Date.now() - aimed.current > 4000 ||
@@ -393,7 +406,9 @@ function Playback({
       });
     }
     function failure(e: unknown) {
-      if (!disposed) setError(message(e));
+      if (disposed) return;
+      setError(message(e));
+      reportFailure(item, e);
     }
     async function poll() {
       if (disposed) return;
@@ -411,7 +426,12 @@ function Playback({
           persist(recorded);
         }
         // Files know their languages better than the catalog does.
-        if (!live && !listed && s.tracks.some((t) => t.kind === 'audio' && normalize(t.lang))) {
+        if (
+          !item.stream &&
+          !live &&
+          !listed &&
+          s.tracks.some((t) => t.kind === 'audio' && normalize(t.lang))
+        ) {
           listed = true;
           const tags = (kind: Track['kind']) =>
             s.tracks
@@ -440,6 +460,7 @@ function Playback({
         id: account,
         kind: item.kind,
         media: item.id,
+        ...(item.stream ? { stream: item.stream } : {}),
         ...(item.variant ? { variant: item.variant } : {}),
         session: token,
         volume: storedVolume(),
@@ -574,7 +595,12 @@ function Playback({
                   (status.retries > 1 ? ' · intento ' + String(status.retries) : '')}
             </small>
           ) : (
-            !started && caption && <small>{caption}</small>
+            !started &&
+            (item.torrent ? (
+              <small>Preparando torrent · Esperando datos de otros pares…</small>
+            ) : (
+              caption && <small>{caption}</small>
+            ))
           )}
         </div>
       )}
@@ -588,7 +614,13 @@ function Playback({
       )}
 
       <header className="bar">
-        <Tool title="Volver" className="below start" onClick={exit}>
+        <Tool
+          title="Volver"
+          className="below start"
+          onClick={() => {
+            exit();
+          }}
+        >
           <ArrowLeft />
         </Tool>
         <div className="now">
@@ -615,7 +647,19 @@ function Playback({
             retry(error && !live ? (status?.position ?? start) : 0);
           }}
           failed={!!error}
-          exit={exit}
+          other={
+            error && choosable(item)
+              ? () => {
+                  exit(() => {
+                    const position = status?.position ?? start;
+                    reselect({ ...queue, item: unchosen(item), start: position || start });
+                  });
+                }
+              : undefined
+          }
+          exit={() => {
+            exit();
+          }}
         />
       )}
 
@@ -1098,6 +1142,7 @@ function Finish({
   advance,
   again,
   failed,
+  other,
   exit,
 }: {
   title: string;
@@ -1106,6 +1151,7 @@ function Finish({
   advance: () => void;
   again: () => void;
   failed: boolean;
+  other: (() => void) | undefined;
   exit: () => void;
 }) {
   const [left, tick] = useState(COUNTDOWN);
@@ -1134,6 +1180,17 @@ function Finish({
             <Play size={18} fill="currentColor" />
             Reproducir
           </button>
+        ) : other ? (
+          <>
+            <button className="light" autoFocus onClick={other}>
+              <ListVideo size={18} />
+              Elegir otra fuente
+            </button>
+            <button onClick={again}>
+              <RotateCcw size={18} />
+              Reintentar
+            </button>
+          </>
         ) : (
           <button className="light" autoFocus onClick={again}>
             <RotateCcw size={18} />

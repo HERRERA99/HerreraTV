@@ -14,9 +14,31 @@ authorized sources. HerreraTV includes no playlists or content.
 
 The local installer made by `pnpm build` includes libmpv. For development, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 
+## Stremio add-ons
+
+Open **Ajustes → Añadir fuente → Addon de Stremio**, enter a manifest URL and review
+the advertised capabilities before installation. The initial import reads the default
+page of up to 24 compatible movie and series catalogs per add-on. Active metadata,
+stream and subtitle add-ons can receive Stremio title or episode IDs. Press play on a movie or episode,
+including IPTV entries, to see their links next to the versions of your accounts and playlists. Confirm a Cinemeta search result or enter the IMDb ID when
+missing. Searches send the query to Cinemeta and the selection is remembered locally.
+Select a direct HTTP(S) link (including add-on-resolved Debrid links) or a torrent.
+Progress stays with the library entry. Torrent playback uses temporary disk space
+and exposes your IP to peers. Use trusted providers and authorized content.
+
+## Choosing a source
+
+When a title can be played in several ways, play lists all of them with their state. The
+app requests the start of each file and closes the connection, one at a time per account.
+An answer does not guarantee the right content. Torrents show the seeds reported by the
+add-on. Links prepared by the add-on itself, such as Debrid ones, are only checked with
+**Comprobar enlaces**, because opening them may add them to your account. If a link fails
+to play, **Elegir otra fuente** returns to the list with that link marked.
+
 ## Library and playback
 
-- **Combined library.** Enable several accounts or playlists in **Ajustes → Mis fuentes**. Matching channels, movies, series and episodes share favorites and progress. Use **S** for live streams or **Otras versiones** on a movie or episode to choose a provider. Upgrades keep the previously selected account active.
+- **Display names.** Provider tags such as `VOD:` and `[1080p HEVC]` are cleaned up. Original names remain searchable and appear in the variant picker.
+- **Combined library.** Enable several accounts or playlists in **Ajustes → Mis fuentes**. Matching channels, movies, series and episodes share favorites and progress. Use **S** to change the source of a live stream. Movies and episodes ask for it on play. Upgrades keep the previously selected account active.
 
 - **[Live TV](assets/channels.jpg)** with virtualized groups, country flags and what is on now. Sources of the same channel are grouped, and playback moves to another one when the current source stops or is about to.
 - **[Movie](assets/movie.jpg) and [series](assets/series.jpg) pages** with ratings, people, images, languages, technical data, other versions and similar titles. Xtream details are fetched on demand and cached.

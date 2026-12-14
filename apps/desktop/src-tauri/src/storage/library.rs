@@ -95,6 +95,7 @@ fn match_titles(db: &Connection) -> Result<()> {
          WHEN json_extract(metadata,'$.imdb') GLOB 'tt[0-9]*' THEN 'imdb:'||json_extract(metadata,'$.imdb') END
          FROM media WHERE kind!='episode' ORDER BY unified IS NULL,account,ordinal"
     ).map_err(database)?;
+    let mut previous_labels = HashMap::<(String, String), String>::new();
     let mut aliases = HashMap::<String, String>::new();
     let mut identifiers = HashMap::<String, String>::new();
     let mut updates = Vec::new();
@@ -104,7 +105,18 @@ fn match_titles(db: &Connection) -> Result<()> {
         let saved: Option<String> = row.get(2).map_err(database)?;
         let label: String = row.get(3).map_err(database)?;
         let external: Option<String> = row.get(4).map_err(database)?;
-        let mut key = saved.clone().unwrap_or_else(|| label.clone());
+        // Preserve the key already used by viewing history when a cleanup rule changes.
+        if let Some(prior) = &saved
+            && prior != &label
+        {
+            previous_labels
+                .entry((kind.clone(), label.clone()))
+                .or_insert_with(|| prior.clone());
+        }
+        let mut key = saved
+            .clone()
+            .or_else(|| previous_labels.get(&(kind.clone(), label.clone())).cloned())
+            .unwrap_or_else(|| label.clone());
         if let Some(code) = external {
             let alias = format!("{kind}:{code}");
             if saved.is_none() {
@@ -173,6 +185,17 @@ pub(super) fn migrate_activity(db: &Connection) -> Result<()> {
 }
 
 impl Store {
+    /// Active add-ons with a resource, or all of them when it is empty.
+    pub(crate) fn addons(&self, resource: &str) -> Result<Vec<i64>> {
+        self.connect()?
+            .prepare("SELECT id FROM accounts WHERE active=1 AND instr(addon,?1)>0 ORDER BY id")
+            .map_err(database)?
+            .query_map([resource], |r| r.get(0))
+            .map_err(database)?
+            .collect::<rusqlite::Result<_>>()
+            .map_err(database)
+    }
+
     pub(super) fn catalog(&self, id: i64) -> Result<Connection> {
         let db = self.connect()?;
         if id == 0 {
