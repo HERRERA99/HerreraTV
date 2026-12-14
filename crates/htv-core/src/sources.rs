@@ -1,5 +1,6 @@
 //! Provider credentials, playlist import and Xtream Codes catalogs.
 mod metadata;
+pub mod stremio;
 use crate::naming;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -925,6 +926,45 @@ mod tests {
             }
         });
         format!("http://{addr}/xtream/")
+    }
+
+    #[test]
+    fn stremio_addon_uses_configured_path_and_direct_links() {
+        let base = provider(6, |path| match path {
+            "/xtream/token/manifest.json" => {
+                r#"{"id":"test","name":"Cinema","resources":["catalog","meta",{"name":"stream"},"subtitles"],"catalogs":[{"type":"series","id":"shows"}]}"#
+            }
+            "/xtream/token/catalog/series/shows.json" => {
+                r#"{"metas":[{"id":"tt123","name":"Costa","releaseInfo":"2024"}]}"#
+            }
+            "/xtream/token/meta/series/tt123.json" => {
+                r#"{"meta":{"name":"Costa","videos":[{"id":"tt123:1:2","title":"Finale","season":1,"episode":2}]}}"#
+            }
+            "/xtream/token/stream/series/tt123:1:2.json" => {
+                r#"{"streams":[{"infoHash":"bad"},{"url":"file:///bad"},{"url":"https://demo.invalid/movie.mp4"}]}"#
+            }
+            "/xtream/token/subtitles/series/tt123:1:2.json" => {
+                r#"{"subtitles":[{"url":"https://demo.invalid/es.vtt","lang":"spa"}]}"#
+            }
+            _ => r#"{"streams":[{"ytId":"unsupported"}]}"#,
+        });
+        let url = format!("{base}token/manifest.json");
+        let manifest = stremio::inspect(&url).unwrap();
+        assert_eq!(manifest.resources.len(), 4);
+        let rows = stremio::catalog(&url, &manifest).unwrap();
+        assert_eq!(rows[0].metadata["imdb"], "tt123");
+        let (_, episodes) = stremio::details(&url, "series", &rows[0].id).unwrap();
+        let id = &episodes[0].id;
+        assert_eq!(
+            stremio::stream(&url, "series", id).unwrap(),
+            "https://demo.invalid/movie.mp4"
+        );
+        assert_eq!(stremio::subtitles(&url, "series", id).unwrap()[0].0, "spa");
+        assert_eq!(
+            stremio::stream(&url, "movie", "unknown"),
+            Err("unsupported_stream")
+        );
+        assert!(stremio::inspect("file:///manifest.json").is_err());
     }
 
     #[test]

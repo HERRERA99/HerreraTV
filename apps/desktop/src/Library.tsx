@@ -196,7 +196,7 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
             <Browse
               key={navigation}
               id={id}
-              remote={account.kind === 'xtream'}
+              remote={account.kind === 'xtream' || account.kind === 'stremio'}
               seed={seed}
               view={view}
               revision={revision + generation}

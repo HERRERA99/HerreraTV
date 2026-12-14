@@ -5,7 +5,7 @@ use crate::{
 };
 use htv_core::{
     guide,
-    sources::{self, Source, Subscription},
+    sources::{self, Source, Subscription, stremio},
 };
 use htv_player::Options;
 use std::{
@@ -63,6 +63,11 @@ pub(super) async fn activate(
 }
 
 #[tauri::command]
+pub(super) async fn inspect_addon(url: String) -> Result<stremio::Manifest> {
+    background(move || stremio::inspect(&url)).await
+}
+
+#[tauri::command]
 pub(super) async fn connect(
     state: State<'_, Library>,
     id: Option<i64>,
@@ -81,6 +86,11 @@ pub(super) async fn connect(
             Some(s) => s,
             None => db.source(id.ok_or("invalid")?)?,
         };
+        if source.kind == "stremio" {
+            let manifest = stremio::inspect(&source.url)?;
+            let items = stremio::catalog(&source.url, &manifest)?;
+            return db.save_catalog(id, name, &source, &items, Some(&manifest.resources));
+        }
         let catalog = sources::load(&source)?;
         let account = db.save(id, name, &source, &catalog.items)?;
         db.set_guide_url(account.id, catalog.guide.as_deref())?;
@@ -263,10 +273,22 @@ pub(super) async fn title_info(
             for (provider, raw) in db.providers(id, &kind, &media)? {
                 let load = || {
                     let source = db.source(provider)?;
-                    if source.kind != "xtream" {
-                        return Ok(());
-                    }
-                    let (fields, items) = sources::details(&source, &kind, &raw)?;
+                    let (fields, items) = match source.kind.as_str() {
+                        "xtream" => sources::details(&source, &kind, &raw)?,
+                        "stremio" => {
+                            let mut result = Err("invalid_addon");
+                            let mut addons = db.addons("meta")?;
+                            addons.sort_by_key(|id| *id != provider);
+                            for addon in addons {
+                                result = stremio::details(&db.source(addon)?.url, &kind, &raw);
+                                if result.is_ok() {
+                                    break;
+                                }
+                            }
+                            result?
+                        }
+                        _ => return Ok(()),
+                    };
                     let _guard = writer.lock().map_err(|_| "database")?;
                     let current = db.source(provider)?;
                     if source.url != current.url
@@ -372,6 +394,21 @@ pub(super) async fn save_tracks(
     .await
 }
 
+fn addon_stream(db: &Store, provider: i64, video_type: &str, raw: &str) -> Result<String> {
+    let mut providers = db.addons("stream")?;
+    providers.sort_by_key(|id| *id != provider);
+    let mut failure = "unsupported_stream";
+    for addon in providers {
+        if let Ok(source) = db.source(addon) {
+            match stremio::stream(&source.url, video_type, raw) {
+                Ok(url) => return Ok(url),
+                Err(error) => failure = error,
+            }
+        }
+    }
+    Err(failure)
+}
+
 /// Read the languages and format of a film or an episode without playing it.
 #[tauri::command]
 pub(super) async fn probe(
@@ -386,7 +423,16 @@ pub(super) async fn probe(
     let db = state.store()?;
     background(move || {
         let (id, media) = db.provider(id, &kind, &media, None)?;
-        let urls = db.urls(id, &kind, &[&media])?;
+        let urls = if db.source(id)?.kind == "stremio" {
+            vec![addon_stream(
+                &db,
+                id,
+                if kind == "episode" { "series" } else { "movie" },
+                &media,
+            )?]
+        } else {
+            db.urls(id, &kind, &[&media])?
+        };
         let found = htv_player::probe(urls.first().ok_or("not_found")?)?;
         let audio = found.audio.join(",");
         let subtitles = found.subtitles.join(",");
@@ -480,7 +526,7 @@ pub(super) struct Request {
 
 /// Start playback. Returns the interchangeable sources of a channel, the chosen one first.
 #[tauri::command]
-pub(super) fn play(
+pub(super) async fn play(
     window: WebviewWindow,
     state: State<'_, Library>,
     request: Request,
@@ -493,17 +539,36 @@ pub(super) fn play(
     }
     let db = state.store()?;
     let live = kind == "live";
-    let (sources, urls) = if live && id == 0 {
-        db.live_sources(&media)?
-    } else if live {
-        let sources = db.variants(id, &kind, &media)?;
-        let ids = sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
-        let urls = db.urls(id, &kind, &ids)?;
-        (sources, urls)
-    } else {
-        let (provider, raw) = db.provider(id, &kind, &media, request.variant.as_deref())?;
-        (Vec::new(), db.urls(provider, &kind, &[&raw])?)
-    };
+    player::reserve(request.session)?;
+    let choice = request.variant.clone();
+    let (sources, urls, external_subtitles) = background(move || {
+        if live && id == 0 {
+            let (items, urls) = db.live_sources(&media)?;
+            return Ok((items, urls, Vec::new()));
+        }
+        if live {
+            let sources = db.variants(id, &kind, &media)?;
+            let ids = sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
+            let urls = db.urls(id, &kind, &ids)?;
+            return Ok((sources, urls, Vec::new()));
+        }
+        let (provider, raw) = db.provider(id, &kind, &media, choice.as_deref())?;
+        if db.source(provider)?.kind != "stremio" {
+            return Ok((Vec::new(), db.urls(provider, &kind, &[&raw])?, Vec::new()));
+        }
+        let video_type = if kind == "episode" { "series" } else { "movie" };
+        let url = addon_stream(&db, provider, video_type, &raw)?;
+        let mut tracks = Vec::new();
+        for addon in db.addons("subtitles")? {
+            if let Ok(source) = db.source(addon)
+                && let Ok(subs) = stremio::subtitles(&source.url, video_type, &raw)
+            {
+                tracks.extend(subs);
+            }
+        }
+        Ok((Vec::new(), vec![url], tracks))
+    })
+    .await?;
     let options = Options {
         live,
         start: request.start,
@@ -512,6 +577,7 @@ pub(super) fn play(
         auto: request.auto,
         audio: request.audio,
         subtitles: request.subtitles,
+        external_subtitles,
     };
     player::open(&window, request.session, urls, options)?;
     Ok(sources)

@@ -719,3 +719,26 @@ it('resumes the shared movie checkpoint on a chosen provider', async () => {
     });
   });
 });
+
+it('reviews the manifest before saving an addon', async () => {
+  accounts = [];
+  serve((command) => {
+    if (command === 'inspect_addon')
+      return { name: 'Cinema', resources: ['catalog', 'meta', 'stream', 'subtitles'] };
+    if (command === 'connect') return { ...account, kind: 'stremio', name: 'Cinema' };
+    return undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByText('Addon de Stremio'));
+  const url = 'https://demo.invalid/private/manifest.json';
+  fireEvent.change(screen.getByPlaceholderText('https://ejemplo.com/manifest.json'), {
+    target: { value: url },
+  });
+  fireEvent.click(screen.getByText('Revisar addon'));
+  expect(await screen.findByRole('status')).toHaveTextContent('Subtítulos');
+  expect(called('connect')).toHaveLength(0);
+  fireEvent.click(screen.getByText('Instalar addon'));
+  await screen.findByRole('navigation');
+  expect(called('connect')[0]).toMatchObject({ name: 'Cinema', source: { kind: 'stremio', url } });
+  expect(JSON.stringify(localStorage)).not.toContain('private');
+});

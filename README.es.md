@@ -21,8 +21,21 @@ El instalador local generado con `pnpm build` ya incluye libmpv. Si vas a ejecut
 3. En **Películas** y **Series**, filtra por género, idioma, año, nota, calidad o estado y elige el orden. Pulsa una portada para abrir su ficha.
 4. En una serie, elige la temporada y pulsa un episodio. Al salir del reproductor vuelves a la ficha. Pulsa **Volver**, Esc o Alt + ← para recuperar la búsqueda y la posición en el catálogo.
 
+## Addons de Stremio
+
+Desde **Ajustes → Añadir fuente → Addon de Stremio**, pega el enlace a `manifest.json`,
+pulsa **Revisar addon** y comprueba sus funciones antes de instalarlo. Puedes activar
+varios addons para combinar catálogos, fichas, reproducción y subtítulos.
+
+Esta primera versión importa la página inicial de hasta 24 catálogos de películas y
+series por addon. Para reproducir un título de Stremio hace falta un addon activo que
+devuelva un enlace HTTP(S) directo. Se usa el primer enlace compatible. Los addons
+activos de fichas, reproducción y subtítulos pueden recibir el identificador del título
+o episodio de Stremio.
+
 ## Qué puedes hacer
 
+- **Nombres.** Se limpian prefijos como `VOD:` y etiquetas como `[1080p HEVC]`. El nombre original sigue disponible en la búsqueda y al elegir la versión.
 - **Biblioteca conjunta.** Cada canal, película, serie o episodio coincidente aparece una vez. Pulsa **S** en directo o **Otras versiones** en una película o episodio para elegir la fuente. El progreso y los favoritos se comparten entre versiones. Al actualizar se mantiene activa la última cuenta seleccionada.
 
 - **[Canales](assets/channels.jpg).** Cada canal aparece una sola vez aunque la lista lo repita en varias calidades. Verás su país, el programa que se emite ahora, cuánto le queda y el siguiente. La guía se actualiza sola cada seis horas si tu proveedor la ofrece.

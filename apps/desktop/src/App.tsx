@@ -140,7 +140,7 @@ export function App() {
   if (!first) return <Welcome saved={save} />;
   const active = accounts.filter((a) => a.active);
   const current: Account = {
-    ...(active.find((a) => a.kind === 'xtream') ?? active[0] ?? first),
+    ...(active.find((a) => a.kind === 'xtream' || a.kind === 'stremio') ?? active[0] ?? first),
     id: 0,
     name:
       active.length === 1 ? (active[0]?.name ?? '') : String(active.length) + ' fuentes activas',

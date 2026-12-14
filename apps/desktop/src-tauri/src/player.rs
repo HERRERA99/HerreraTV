@@ -7,12 +7,25 @@ use tauri::WebviewWindow;
 // and slider updates must never affect a newer media session.
 static PLAYER: Mutex<Option<(u32, Player)>> = Mutex::new(None);
 
+// Resolution may outlive the page when an add-on is slow.
+static PENDING: Mutex<Option<u32>> = Mutex::new(None);
+
+pub(super) fn reserve(session: u32) -> Result<(), &'static str> {
+    *PENDING.lock().map_err(|_| "player")? = Some(session);
+    Ok(())
+}
+
 pub(super) fn open(
     window: &WebviewWindow,
     session: u32,
     urls: Vec<String>,
     options: Options,
 ) -> Result<(), &'static str> {
+    let mut pending = PENDING.lock().map_err(|_| "player")?;
+    if *pending != Some(session) {
+        return Err("stopped");
+    }
+    *pending = None;
     let parent = window.hwnd().map_err(|_| "window")?.0 as isize;
     let mut slot = PLAYER.lock().map_err(|_| "player")?;
     let player = Player::open(parent, urls, options)?;
@@ -21,6 +34,9 @@ pub(super) fn open(
 }
 
 pub(super) fn stop() {
+    if let Ok(mut pending) = PENDING.lock() {
+        *pending = None;
+    }
     if let Ok(mut slot) = PLAYER.lock() {
         *slot = None;
     }
@@ -33,6 +49,12 @@ pub(super) fn control(
     action: &str,
     value: Option<f64>,
 ) -> Result<Option<Status>, &'static str> {
+    if matches!(action, "exit" | "stop") {
+        let mut pending = PENDING.lock().map_err(|_| "player")?;
+        if *pending == Some(session) {
+            *pending = None;
+        }
+    }
     let mut slot = PLAYER.lock().map_err(|_| "player")?;
     if action == "exit" {
         if slot.as_ref().is_none_or(|(id, _)| *id == session) {

@@ -14,8 +14,17 @@ authorized sources. HerreraTV includes no playlists or content.
 
 The local installer made by `pnpm build` includes libmpv. For development, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 
+## Stremio add-ons
+
+Open **Ajustes → Añadir fuente → Addon de Stremio**, enter a manifest URL and review
+the advertised capabilities before installation. The initial import reads the default
+page of up to 24 compatible movie and series catalogs per add-on. Active metadata,
+stream and subtitle add-ons can receive Stremio title or episode IDs. Playback uses
+the first compatible direct HTTP(S) stream.
+
 ## Library and playback
 
+- **Display names.** Provider tags such as `VOD:` and `[1080p HEVC]` are cleaned up. Original names remain searchable and appear in the variant picker.
 - **Combined library.** Enable several accounts or playlists in **Ajustes → Mis fuentes**. Matching channels, movies, series and episodes share favorites and progress. Use **S** for live streams or **Otras versiones** on a movie or episode to choose a provider. Upgrades keep the previously selected account active.
 
 - **[Live TV](assets/channels.jpg)** with virtualized groups, country flags and what is on now. Sources of the same channel are grouped, and playback moves to another one when the current source stops or is about to.

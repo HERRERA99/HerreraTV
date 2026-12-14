@@ -371,6 +371,7 @@ fn upgrades_existing_movies_without_reimporting_the_account() -> Result<()> {
          DROP INDEX siblings;
          ALTER TABLE media DROP COLUMN unified;
          ALTER TABLE media DROP COLUMN parent;
+         ALTER TABLE accounts DROP COLUMN addon;
          ALTER TABLE accounts DROP COLUMN active;
          DELETE FROM accounts WHERE id=0;
          DROP TABLE programmes;
@@ -948,5 +949,63 @@ fn shared_metadata_matches_translations_but_separates_conflicting_ids() -> Resul
     }
     assert_eq!(browse(db, 0, "movie", "", "", 0, 10)?.total, 2);
     assert_eq!(browse(db, 0, "movie", "", "Mist", 0, 10)?.total, 1);
+    Ok(())
+}
+
+#[test]
+fn addons_and_clean_names_preserve_labels_and_activity() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let addon = Source {
+        kind: "stremio".into(),
+        url: "https://addon.invalid/private-key/manifest.json".into(),
+        ..source()
+    };
+    let raw = "VOD: ES: Costa (2023) [1080p HEVC]";
+    let item = named("movie", "tt123", raw, "Cinema");
+    let provider = db.save_catalog(
+        None,
+        "Demo",
+        &addon,
+        std::slice::from_ref(&item),
+        Some(&["meta".into(), "catalog".into()]),
+    )?;
+    assert_eq!(provider.kind, "stremio");
+    let stream = db.save_catalog(None, "Direct", &addon, &[], Some(&["stream".into()]))?;
+    assert_eq!(db.addons("stream")?, [stream.id]);
+    let row = browse(db, 0, "movie", "", "Costa", 0, 10)?.items.remove(0);
+    assert_eq!(row.title, "Costa");
+    assert_eq!(row.label, raw);
+    assert_eq!(row.height, Some(1080));
+    assert_eq!(row.year, Some(2023));
+    assert!(!row.enriched);
+    db.progress(0, "movie", &row.id, 72., 900.)?;
+    db.activate(stream.id, false)?;
+    assert!(db.addons("stream")?.is_empty());
+    assert_eq!(db.title(0, "movie", &row.id)?.position, 72.);
+    assert_eq!(browse(db, 0, "movie", "", "HEVC", 0, 10)?.total, 1);
+    Ok(())
+}
+
+#[test]
+fn upgrade_cleans_existing_labels_without_rekeying_playback() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let film = named("movie", "12", "VOD: Costa (2024) [4K HEVC]", "Cinema");
+    db.save(None, "First", &source(), std::slice::from_ref(&film))?;
+    db.connect()?
+        .execute_batch(
+            "ALTER TABLE accounts DROP COLUMN addon;
+        UPDATE media SET name=title,unified='old-key';
+        PRAGMA user_version=5;",
+        )
+        .map_err(database)?;
+    db.connect()?.execute("INSERT INTO activity(account,kind,id,position,duration) VALUES(0,'movie','old-key',42,300)",[]).map_err(database)?;
+    let reopened = Store::open(&db.file)?;
+    let movie = reopened.title(0, "movie", "old-key")?;
+    assert_eq!(movie.title, "Costa");
+    assert_eq!(movie.position, 42.);
+    reopened.save(None, "Second", &source(), &[film])?;
+    assert_eq!(reopened.title(0, "movie", "old-key")?.sources, 2);
     Ok(())
 }

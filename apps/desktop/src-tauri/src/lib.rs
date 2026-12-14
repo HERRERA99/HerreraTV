@@ -33,6 +33,7 @@ pub fn run() {
             catalog::accounts,
             catalog::activate,
             catalog::connect,
+            catalog::inspect_addon,
             catalog::pick_playlist,
             catalog::remove,
             catalog::subscription,

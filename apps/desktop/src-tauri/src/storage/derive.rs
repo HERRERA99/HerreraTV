@@ -42,13 +42,14 @@ fn class(metadata: &Metadata) -> Option<u16> {
 
 pub(super) fn derive(kind: &str, title: &str, category: &str, metadata: &Metadata) -> Derived {
     let field = |key: &str| metadata.get(key).map(String::as_str).unwrap_or_default();
+    let cleaned = naming::clean_label(title);
     let name = match kind {
-        "live" => naming::channel(title, category),
+        "live" => naming::channel(&cleaned, category),
         "episode" => naming::Name {
-            title: naming::episode(title),
+            title: naming::episode(&cleaned),
             ..Default::default()
         },
-        _ => naming::title(title, category),
+        _ => naming::title(&cleaned, category),
     };
     let mut search = fold(title);
     if matches!(kind, "movie" | "series") {
@@ -57,6 +58,10 @@ pub(super) fn derive(kind: &str, title: &str, category: &str, metadata: &Metadat
             search.push('\n');
             search.push_str(&fold(field(key)));
         }
+    }
+    if cleaned != title {
+        search.push('\n');
+        search.push_str(&fold(&name.title));
     }
     let mut genres = naming::genres(field("genre"));
     if kind != "live" && genres.is_empty() {

@@ -2,7 +2,23 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { preferences } from './preferences';
 
-export type SourceKind = 'xtream' | 'url' | 'file';
+export type SourceKind = 'xtream' | 'url' | 'file' | 'stremio';
+export interface AddonInfo {
+  name: string;
+  resources: string[];
+}
+export function addonCapabilities(resources: string[]) {
+  const labels: Record<string, string> = {
+    catalog: 'Catálogo',
+    meta: 'Fichas',
+    stream: 'Reproducción HTTP(S)',
+    subtitles: 'Subtítulos',
+  };
+  return resources
+    .map((key) => labels[key])
+    .filter(Boolean)
+    .join(' · ');
+}
 export interface Source {
   kind: SourceKind;
   url: string;
@@ -11,6 +27,7 @@ export interface Source {
 }
 export interface Account {
   active: boolean;
+  resources?: string[];
   id: number;
   name: string;
   kind: SourceKind;
@@ -141,9 +158,17 @@ export const types = {
   recent: 'Historial',
   '': 'Buscar',
 };
-export const sources = { xtream: 'Xtream Codes', url: 'URL M3U', file: 'Archivo M3U' };
+export const sources = {
+  stremio: 'Addon de Stremio',
+  xtream: 'Xtream Codes',
+  url: 'URL M3U',
+  file: 'Archivo M3U',
+};
 
 const messages: Record<string, string> = {
+  invalid_addon: 'El manifiesto o la respuesta del addon no es compatible.',
+  unsupported_stream:
+    'No hay enlaces HTTP o HTTPS directos. Comprueba los addons de reproducción activos.',
   invalid_source: 'Comprueba la dirección, el usuario y la contraseña.',
   unauthorized: 'Acceso rechazado. Comprueba los datos y la vigencia de tu cuenta.',
   network: 'No se pudo contactar con el proveedor. Revisa la dirección y tu conexión.',
@@ -206,6 +231,7 @@ export interface Track {
 }
 
 export const api = {
+  inspectAddon: (url: string) => invoke<AddonInfo>('inspect_addon', { url }),
   accounts: () =>
     isTauri()
       ? invoke<Account[]>('accounts', {

@@ -184,6 +184,8 @@ pub struct Options {
     pub audio: String,
     /// Preferred subtitle languages, `no` or empty.
     pub subtitles: String,
+    /// Subtitle language and HTTP URL pairs supplied by enabled add-ons.
+    pub external_subtitles: Vec<(String, String)>,
 }
 
 /// Playback session. Dropping the owner cancels pending reconnects and releases the client.
@@ -397,6 +399,7 @@ impl Session {
         if self.status.fill {
             native.run(&["set", "panscan", "1"])?;
         }
+        let mut add_subtitles = true;
         let mut last_sample = None::<Instant>;
         let mut progress = Instant::now();
         let mut previous = None;
@@ -463,6 +466,12 @@ impl Session {
             }
             let raw = native.property("time-pos");
             let pos = raw.parse::<f64>().ok().filter(|n| n.is_finite());
+            if pos.is_some() && add_subtitles {
+                add_subtitles = false;
+                for (lang, url) in &self.options.external_subtitles {
+                    let _ = native.run(&["sub-add", url, "auto", lang, lang]);
+                }
+            }
             let paused = native.property("pause") == "yes";
             let waiting = native.property("paused-for-cache") == "yes";
             if pos.is_some() && (previous != pos || (paused && !waiting)) {

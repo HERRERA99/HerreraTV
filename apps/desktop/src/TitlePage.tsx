@@ -127,7 +127,7 @@ export function TitlePage({
 }: Props) {
   const series = initial.kind !== 'movie';
   const media = initial.seriesId ?? initial.id;
-  const remote = account.kind === 'xtream';
+  const remote = account.kind === 'xtream' || account.kind === 'stremio';
   const [item, setItem] = useState<Entry>(
     initial.kind === 'episode'
       ? {

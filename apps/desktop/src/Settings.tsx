@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState, type ReactNode } from 'react';
 import { CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { api, message, sources, type Account, type Subscription } from './api';
+import { addonCapabilities, api, message, sources, type Account, type Subscription } from './api';
 import { Eraser } from './Eraser';
 import { updateGuide } from './guide';
 import { common, placeName } from './languages';
@@ -253,10 +253,13 @@ export function Settings({ accounts, current, busy, onSelect, onForm, manage, ch
           <small>
             {sources[a.kind]} · Actualizada el {date(a.updated)}
           </small>
-          <p>
-            {a.live.toLocaleString('es-ES')} canales · {a.movie.toLocaleString('es-ES')} películas ·{' '}
-            {a.series.toLocaleString('es-ES')} series
-          </p>
+          {a.kind === 'stremio' && <p>{addonCapabilities(a.resources ?? [])}</p>}
+          {(a.kind !== 'stremio' || a.movie > 0 || a.series > 0) && (
+            <p>
+              {a.live.toLocaleString('es-ES')} canales · {a.movie.toLocaleString('es-ES')} películas
+              · {a.series.toLocaleString('es-ES')} series
+            </p>
+          )}
           {a.active && a.kind === 'xtream' && <Plan account={a} />}
           {a.active && a.live > 0 && (
             <p className="plan" role="status">
