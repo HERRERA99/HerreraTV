@@ -18,7 +18,8 @@ by the sources of a channel and the editions of a title. They are stored as colu
 facets and grouping are plain indexed queries. The provider label is kept.
 
 Guide programmes live in their own table, from three hours ago to 36 hours ahead, and each
-import replaces them. Recommendations are computed from these tables when Home opens.
+import replaces them. Matches corrected by the viewer live in another table that imports never
+write. Recommendations are computed from these tables when Home opens.
 
 Provider addresses, guide addresses, usernames, passwords and playback URLs are stored only as ciphertext.
 Each source has a random AES-256-GCM key. Windows DPAPI protects that key together with the

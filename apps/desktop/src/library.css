@@ -29,7 +29,7 @@ nav button,
   color: #c3c3c6;
   font-weight: 500;
 }
-nav button:nth-child(5) {
+nav button:nth-child(6) {
   margin-top: 2vh;
 }
 nav button[aria-current] {

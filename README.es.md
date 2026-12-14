@@ -59,6 +59,7 @@ enlace falla al reproducir, pulsa **Elegir otra fuente**. El que ha fallado qued
 - **Biblioteca conjunta.** Cada canal, película, serie o episodio coincidente aparece una vez. Pulsa **S** en directo para cambiar de fuente. En películas y episodios se elige al reproducir. El progreso y los favoritos se comparten entre versiones. Al actualizar se mantiene activa la última cuenta seleccionada.
 
 - **[Canales](assets/channels.jpg).** Cada canal aparece una sola vez aunque la lista lo repita en varias calidades. Verás su país, el programa que se emite ahora, cuánto le queda y el siguiente. La guía se actualiza sola cada seis horas si tu proveedor la ofrece.
+- **[Guía](assets/guide.jpg).** Todos los canales por horas, desde hace tres horas hasta las próximas 36, con tu hora local. Pulsa Intro para ver el canal. Si un canal muestra los programas de otro, pulsa **Corregir guía** y elige el correcto. El cambio se conserva al actualizar las fuentes y puedes deshacerlo.
 - **Cambio automático de fuente.** Si una fuente se corta, se para o está a punto de quedarse sin datos, la reproducción sigue con otra. Pulsa S para elegirla tú o para desactivar el cambio.
 - **Estado de la emisión.** Pulsa I para ver la velocidad de descarga, la reserva, el bitrate, las imágenes perdidas, los códecs y los cortes. El icono de cobertura resume el estado.
 - **Fichas de [película](assets/movie.jpg) y [serie](assets/series.jpg).** Reúnen valoración, reparto, imágenes, datos técnicos, otras versiones, títulos parecidos y enlaces al tráiler, IMDb y TMDB. Pulsa un nombre para buscar más títulos suyos.
@@ -84,6 +85,8 @@ Las capturas usan el proveedor de prueba.
 | N | Siguiente episodio o canal |
 | Retroceso | Volver al canal anterior |
 | Esc | Cerrar el panel, salir de pantalla completa o volver |
+
+En la **Guía**, usa ← / → para cambiar de programa, ↑ / ↓ para cambiar de canal, Re Pág y Av Pág para avanzar más rápido, Inicio para volver a ahora, Intro para ver el canal y C para corregir su guía.
 
 También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. La 0.2.0 la convierte a un formato que las versiones anteriores no pueden abrir.
 

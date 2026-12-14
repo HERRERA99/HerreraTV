@@ -2,7 +2,10 @@
 pub(crate) mod streams;
 use crate::{
     player,
-    storage::{Account, Broadcast, Entry, Facets, Listing, OnAir, Page, Scope, Shelf, Store},
+    storage::{
+        Account, Broadcast, Candidate, Entry, Facets, Listing, OnAir, Page, Scope, Shelf, Store,
+        Target, Timetable,
+    },
 };
 use htv_core::{
     guide,
@@ -185,13 +188,18 @@ pub(super) async fn variants(
     .await
 }
 
-/// Download the programme guide. Only one import runs at a time.
+/// Download the programme guide. Only one import runs at a time. `wait` queues behind it, for a
+/// correction that the running import does not know about.
 #[tauri::command]
-pub(super) async fn refresh_guide(state: State<'_, Library>, id: i64) -> Result<u32> {
+pub(super) async fn refresh_guide(state: State<'_, Library>, id: i64, wait: bool) -> Result<u32> {
     let db = state.store()?;
     let busy = Arc::clone(&state.guide);
     background(move || {
-        let _guard = busy.try_lock().map_err(|_| "busy")?;
+        let _guard = if wait {
+            busy.lock().map_err(|_| "busy")?
+        } else {
+            busy.try_lock().map_err(|_| "busy")?
+        };
         let (source, url, channels) = db.guide_request(id)?;
         if channels.is_empty() {
             return Err("no_guide");
@@ -212,6 +220,41 @@ pub(super) async fn on_air(
     background(move || db.on_air(id, &media)).await
 }
 
+/// Rows of the guide grid between two instants.
+#[tauri::command]
+pub(super) async fn timetable(
+    state: State<'_, Library>,
+    id: i64,
+    media: Vec<String>,
+    from: i64,
+    to: i64,
+) -> Result<Vec<Timetable>> {
+    let db = state.store()?;
+    background(move || db.timetable(id, media, from, to)).await
+}
+
+/// Search the guide channels of the active sources.
+#[tauri::command]
+pub(super) async fn guide_channels(
+    state: State<'_, Library>,
+    query: String,
+) -> Result<Vec<Candidate>> {
+    let db = state.store()?;
+    background(move || db.guide_channels(&query)).await
+}
+
+/// Correct the guide of a channel. Without a target, go back to the automatic match.
+#[tauri::command]
+pub(super) async fn link_guide(
+    state: State<'_, Library>,
+    id: i64,
+    media: String,
+    target: Option<Target>,
+) -> Result<bool> {
+    let db = state.store()?;
+    background(move || db.link_guide(id, &media, target.as_ref())).await
+}
+
 /// Programmes of a channel. With `fetch`, asks an Xtream provider when none is stored.
 #[tauri::command]
 pub(super) async fn schedule(
@@ -223,6 +266,8 @@ pub(super) async fn schedule(
     let db = state.store()?;
     background(move || {
         let stored = db.schedule(id, &media)?;
+        // The short listing belongs to the match that the viewer replaced.
+        let fetch = fetch && !db.corrected(id, &media)?;
         let (id, media) = db.provider(id, "live", &media, None)?;
         let current = stored.first().is_some_and(|p| p.start <= now());
         if fetch

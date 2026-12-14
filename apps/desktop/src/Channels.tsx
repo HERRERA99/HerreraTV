@@ -2,10 +2,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Play, Search, Tv } from 'lucide-react';
 import { api, message, type Broadcast, type Entry, type Listing, type Page } from './api';
+import { batch, favorites, useDirectory, usePages, type Choose, type Matches } from './directory';
 import { Flag } from './Flags';
 import { current as airing, elapsed, useNow, useOnAir } from './guide';
 import { clock, quality } from './labels';
-import { usePreferences } from './preferences';
 import './channels.css';
 
 interface ListProps {
@@ -21,7 +21,7 @@ interface ListProps {
 }
 
 // A single tab stop keeps focus stable as offscreen rows leave the DOM.
-function WindowList({
+export function WindowList({
   label,
   count,
   height,
@@ -143,9 +143,24 @@ function WindowList({
   );
 }
 
-const batch = 80;
-/** A list of channels, without the page on screen. */
-type Directory = Pick<Listing, 'kind' | 'category' | 'query' | 'filters'>;
+export function Logo({ item }: { item: Entry }) {
+  return (
+    <span className="station">
+      <Tv size={19} />
+      {item.logo && (
+        <img
+          key={item.logo}
+          referrerPolicy="no-referrer"
+          src={item.logo}
+          alt=""
+          onError={(e) => {
+            e.currentTarget.hidden = true;
+          }}
+        />
+      )}
+    </span>
+  );
+}
 
 export function LiveQueue({
   account,
@@ -188,16 +203,6 @@ export function LiveQueue({
     />
   );
 }
-type Choose = (item: Entry, list: Entry[], listing: Listing) => void;
-interface Matches {
-  account: number;
-  directory: Directory;
-  first: Page;
-}
-
-/** Entry of the category list that shows the channels marked by the viewer. */
-const favorites = '\0favorites';
-
 export function Channels({
   account,
   revision,
@@ -207,53 +212,12 @@ export function Channels({
   revision: number;
   play: Choose;
 }) {
-  const { grouped, safe } = usePreferences();
-  const [category, group] = useState('');
-  const [query, search] = useState('');
-  const [matches, setMatches] = useState<Matches | null>(null);
-  const [categories, list] = useState<string[]>([]);
-  const [error, fail] = useState('');
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const marked = category === favorites;
-    const directory: Directory = {
-      kind: marked ? 'favorites' : 'live',
-      category: marked ? '' : category,
-      query: query.trim(),
-      filters: { grouped, safe, ...(marked ? { only: 'live' } : {}) },
-    };
-    const timer = setTimeout(
-      () => {
-        void api
-          .browse(account, { ...directory, offset: 0, limit: batch })
-          .then((first) => {
-            if (!alive) return;
-            fail('');
-            if (directory.category && !first.categories.includes(directory.category)) {
-              group('');
-              return;
-            }
-            setMatches({ first, account, directory });
-            if (!marked) list(first.categories);
-          })
-          .catch((e: unknown) => {
-            if (alive) fail(message(e));
-          });
-      },
-      query ? 200 : 0,
-    );
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [account, category, query, grouped, safe, revision, attempt]);
+  const { category, group, query, search, matches, categories, error, retry } = useDirectory(
+    account,
+    revision,
+  );
   const groups = ['', favorites, ...categories];
   const marked = category === favorites;
-  const current =
-    matches?.directory.kind === (marked ? 'favorites' : 'live') &&
-    matches.directory.category === (marked ? '' : category) &&
-    matches.directory.query === query.trim();
   const title = marked ? 'Favoritos' : category || 'Todos los canales';
   return (
     <section className="page liveDirectory">
@@ -296,17 +260,11 @@ export function Channels({
         </section>
         <section>
           <h3>
-            {title} {current && <small>{matches.first.total.toLocaleString('es-ES')}</small>}
+            {title} {matches && <small>{matches.first.total.toLocaleString('es-ES')}</small>}
           </h3>
           {error ? (
-            <button
-              onClick={() => {
-                retry((x) => x + 1);
-              }}
-            >
-              {error} Reintentar
-            </button>
-          ) : !current ? (
+            <button onClick={retry}>{error} Reintentar</button>
+          ) : !matches ? (
             <i className="spin" />
           ) : !matches.first.total ? (
             <p>
@@ -348,59 +306,7 @@ function ChannelList({
 }: Matches & { selected?: number; play: Choose }) {
   const { kind, category, query, filters } = directory;
   const [range, request] = useState([0, 0]);
-  const [cache, store] = useState<{ first: Page; pages: Map<number, Entry[]> }>({
-    first,
-    pages: new Map(),
-  });
-  const [failure, fail] = useState('');
-  const [attempt, retry] = useState(0);
-  const pages = cache.first === first ? cache.pages : new Map<number, Entry[]>();
-  const from = Math.floor((range[0] ?? 0) / batch) * batch;
-  const to = Math.floor(Math.max(0, (range[1] ?? 0) - 1) / batch) * batch;
-  useEffect(() => {
-    let alive = true;
-    // Bound the cache to the visible pages and avoid a request per scroll event.
-    const timer = setTimeout(() => {
-      const missing: number[] = [];
-      for (let at = from; at <= to; at += batch)
-        if (at && !(cache.first === first && cache.pages.has(at))) missing.push(at);
-      if (!missing.length) return;
-      void Promise.all(
-        missing.map(async (offset) => {
-          const page = await api.browse(account, {
-            kind,
-            query,
-            category,
-            ...(filters ? { filters } : {}),
-            offset,
-            limit: batch,
-          });
-          return [offset, page.items] as const;
-        }),
-      )
-        .then((entries) => {
-          if (!alive) return;
-          const next = new Map(cache.first === first ? cache.pages : []);
-          for (const [offset, items] of entries) next.set(offset, items);
-          for (const offset of next.keys())
-            if (offset < from - batch || offset > to + batch) next.delete(offset);
-          store({ first, pages: next });
-          fail('');
-        })
-        .catch((e: unknown) => {
-          if (alive) fail(message(e));
-        });
-    }, 40);
-    return () => {
-      clearTimeout(timer);
-      alive = false;
-    };
-  }, [account, from, to, first, kind, query, category, filters, cache, attempt]);
-  function at(i: number) {
-    const offset = Math.floor(i / batch) * batch;
-    const items = offset === 0 ? first.items : pages.get(offset);
-    return { items, item: items?.[i - offset], offset };
-  }
+  const { at, failure, retry } = usePages({ account, directory, first }, range);
   const visible = [];
   for (let i = range[0] ?? 0; i < (range[1] ?? 0); i++) {
     const id = at(i).item?.id;
@@ -410,16 +316,7 @@ function ChannelList({
   const now = useNow();
   return (
     <>
-      {failure && (
-        <button
-          onClick={() => {
-            fail('');
-            retry((n) => n + 1);
-          }}
-        >
-          {failure} Reintentar
-        </button>
-      )}
+      {failure && <button onClick={retry}>{failure} Reintentar</button>}
       <WindowList
         label="Canales"
         count={first.total}
@@ -448,20 +345,7 @@ function ChannelList({
           return (
             <>
               <small className="number">{String(i + 1).padStart(2, '0')}</small>
-              <span className="station">
-                <Tv size={19} />
-                {item.logo && (
-                  <img
-                    key={item.logo}
-                    referrerPolicy="no-referrer"
-                    src={item.logo}
-                    alt=""
-                    onError={(e) => {
-                      e.currentTarget.hidden = true;
-                    }}
-                  />
-                )}
-              </span>
+              <Logo item={item} />
               <span className="stationTitle">
                 <strong title={item.label}>{item.title}</strong>
                 {live ? <Now live={live} next={next} now={now} /> : <small>{item.category}</small>}

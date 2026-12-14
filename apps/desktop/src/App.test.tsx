@@ -2,7 +2,15 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { App } from './App';
-import { episodeLabel, resumeAt, time, type Account, type Entry, type Listing } from './api';
+import {
+  episodeLabel,
+  resumeAt,
+  time,
+  type Account,
+  type Entry,
+  type Listing,
+  type Timetable,
+} from './api';
 import { trackName } from './labels';
 import { forgetLinks } from './links';
 import { codes, normalize, placeName } from './languages';
@@ -900,4 +908,187 @@ it('keeps the season on screen when the choice of a source is cancelled', async 
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText('Otro capítulo')).toBeVisible();
   expect(called('play')).toHaveLength(0);
+});
+
+describe('Guide', () => {
+  const hour = 3600;
+  let now: number;
+  /** Channel 1 has programmes of one hour, channel 3 has a hole and the rest have nothing. */
+  let links: Record<string, string>;
+  let stored: boolean;
+  const timetable = (id: string): Timetable => {
+    const show = (from: number, title: string) => ({
+      start: now + from * hour,
+      stop: now + (from + 1) * hour,
+      title,
+      description: 'Resumen de ' + title,
+    });
+    const name = links[id];
+    const guide = { account: 7, channel: id, source: 'Salón', name: 'Canal ' + id, active: true };
+    if (name)
+      return {
+        id,
+        guide: { ...guide, channel: name, name, manual: true },
+        items: stored ? [show(-0.5, 'Programa de ' + name)] : [],
+      };
+    const items =
+      id === '1'
+        ? [show(-0.5, 'Informativo'), show(0.5, 'Cine'), show(1.5, 'Concurso')]
+        : id === '3'
+          ? [show(-0.5, 'Debate'), show(2.5, 'Noche')]
+          : [];
+    return { id, guide: items.length ? { ...guide, manual: false } : null, items };
+  };
+  const open = async () => {
+    render(<App />);
+    const button = await screen.findByRole('button', { name: 'Guía' });
+    button.focus();
+    fireEvent.click(button);
+    return screen.findByRole('grid', { name: 'Guía de programación' });
+  };
+  const press = (key: string, init = {}) =>
+    fireEvent.keyDown(screen.getByRole('grid'), { key, ...init });
+  const selected = () => screen.getByRole('gridcell', { selected: true });
+
+  beforeEach(() => {
+    now = Math.floor(Date.now() / 1000);
+    links = {};
+    stored = true;
+    serve((command, args) => {
+      if (command === 'timetable') return (args.media as string[]).map(timetable);
+      if (command === 'guide_channels')
+        return [
+          { account: 7, source: 'Salón', channel: 'uno.es', name: 'Uno', current: null },
+          { account: 8, source: 'Lista', channel: 'dos.es', name: 'Dos', current: 'Cine' },
+        ];
+      if (command === 'link_guide') {
+        const target = args.target as { channel: string } | null;
+        if (target) links[args.media as string] = target.channel;
+        else links = {};
+        return stored;
+      }
+      if (command !== 'browse' || listing(args).kind !== 'live') return undefined;
+      const { offset, limit } = listing(args);
+      const total = 50_000;
+      return {
+        items: Array.from({ length: Math.min(limit, total - offset) }, (_, i) => {
+          const id = String(offset + i + 1);
+          return entry({ id, kind: 'live', title: 'Canal ' + id });
+        }),
+        total,
+        categories: ['Cine'],
+      };
+    });
+  });
+
+  it('crosses channels and times by keyboard, including holes, and returns from the player', async () => {
+    const grid = await open();
+    expect(grid).toHaveFocus();
+    expect(await within(grid).findByText('Informativo')).toBeVisible();
+    expect(selected()).toHaveAccessibleName(/^Informativo, /);
+    expect(grid).toHaveAttribute('aria-activedescendant', selected().id);
+    expect(screen.getByText('Resumen de Informativo')).toBeVisible();
+
+    press('ArrowRight');
+    expect(selected()).toHaveAccessibleName(/^Cine, /);
+    // The channel below has nothing listed at that time.
+    press('ArrowDown');
+    expect(selected()).toHaveAccessibleName(/^Sin programación, /);
+    press('ArrowDown');
+    expect(selected()).toHaveAccessibleName(/^Sin programación, /);
+    for (let i = 0; i < 4 && !selected().getAttribute('aria-label')?.startsWith('Noche'); i++)
+      press('ArrowRight');
+    expect(selected()).toHaveAccessibleName(/^Noche, /);
+    press('Home');
+    expect(selected()).toHaveAccessibleName(/^Debate, /);
+    press('ArrowUp');
+    expect(screen.getByText(/Puedes ver el canal igualmente/)).toBeVisible();
+
+    press('Enter');
+    await waitFor(() => {
+      expect(called('play')[0]).toMatchObject({ request: { kind: 'live', media: '2' } });
+    });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() => {
+      expect(called('play')[1]).toMatchObject({ request: { media: '3' } });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    await waitFor(() => {
+      expect(screen.getByRole('grid')).toHaveFocus();
+    });
+    expect(screen.getByRole('heading', { name: 'Sin programación' })).toBeVisible();
+  });
+
+  it('mounts only the cells near the viewport of a large catalogue', async () => {
+    const grid = await open();
+    await within(grid).findByText('Informativo');
+    expect(grid).toHaveAttribute('aria-rowcount', '50000');
+    expect(within(grid).getAllByRole('row').length).toBeLessThan(40);
+    expect(within(grid).getAllByRole('gridcell').length).toBeLessThan(150);
+    press('End', { ctrlKey: true });
+    expect(await within(grid).findByText('Canal 50000')).toBeVisible();
+    await waitFor(() => {
+      expect(called('timetable').at(-1)?.media).toContain('50000');
+    });
+    expect(within(grid).queryByText('Canal 1')).toBeNull();
+    for (const { media } of called('timetable'))
+      expect((media as string[]).length).toBeLessThan(41);
+    press('Enter');
+    await waitFor(() => {
+      expect(called('play')[0]).toMatchObject({ request: { media: '50000' } });
+    });
+  });
+
+  it('corrects a match, downloads its programmes and undoes it', async () => {
+    const grid = await open();
+    await within(grid).findByText('Informativo');
+    stored = false;
+    press('c');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Corregir guía' }));
+    expect(dialog.getByText(/Canal 1 \(Salón\), asignada automáticamente/)).toBeVisible();
+    expect(dialog.getByLabelText('Buscar en la guía')).toHaveValue('Canal 1');
+    await dialog.findByText('Dos');
+    const list = dialog.getByRole('listbox');
+    fireEvent.keyDown(dialog.getByLabelText('Buscar en la guía'), { key: 'ArrowDown' });
+    expect(list).toHaveFocus();
+    fireEvent.keyDown(list, { key: 'ArrowDown' });
+    fireEvent.keyDown(list, { key: 'Enter' });
+    await waitFor(() => {
+      expect(called('refresh_guide')).toEqual([{ id: 8, wait: true }]);
+    });
+    expect(called('link_guide')).toEqual([
+      { id: 0, media: '1', target: { account: 8, channel: 'dos.es' } },
+    ]);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(await screen.findByText(/Corregida/)).toBeVisible();
+    expect(within(grid).queryByText('Informativo')).toBeNull();
+
+    stored = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir guía' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Volver a la automática' }));
+    expect(await within(grid).findByText('Informativo')).toBeVisible();
+    expect(called('link_guide').at(-1)).toEqual({ id: 0, media: '1', target: null });
+  });
+
+  it('keeps a correction whose download failed and explains it', async () => {
+    const grid = await open();
+    await within(grid).findByText('Informativo');
+    stored = false;
+    const answer = calls;
+    press('c');
+    const option = await screen.findByText('Dos');
+    mockIPC((command, payload) => {
+      answer.push([command, (payload ?? {}) as Args]);
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      if (command === 'refresh_guide') return Promise.reject('network');
+      return command === 'link_guide' ? false : [];
+    });
+    fireEvent.click(option);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /La corrección está guardada\. No se pudo contactar/,
+    );
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
 });
