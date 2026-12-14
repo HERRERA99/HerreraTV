@@ -973,6 +973,7 @@ fn addons_and_clean_names_preserve_labels_and_activity() -> Result<()> {
     assert_eq!(provider.kind, "stremio");
     let stream = db.save_catalog(None, "Direct", &addon, &[], Some(&["stream".into()]))?;
     assert_eq!(db.addons("stream")?, [stream.id]);
+    assert_eq!(db.addons("")?, [provider.id, stream.id]);
     let row = browse(db, 0, "movie", "", "Costa", 0, 10)?.items.remove(0);
     assert_eq!(row.title, "Costa");
     assert_eq!(row.label, raw);

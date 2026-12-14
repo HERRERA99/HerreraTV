@@ -29,6 +29,16 @@ export interface Choice {
   key: number;
   label: string;
   torrent: boolean;
+  /** Reported by the add-on. */
+  seeds: number | null;
+  /** The add-on prepares the link when it is opened, which may have side effects. */
+  onDemand: boolean;
+}
+/** Answer of a working link. */
+export interface Reach {
+  /** Milliseconds until the first bytes arrived. */
+  delay: number;
+  size: number | null;
 }
 export interface Candidate {
   id: string;
@@ -183,7 +193,7 @@ export const sources = {
 };
 
 const messages: Record<string, string> = {
-  stream_expired: 'La fuente ha caducado o está desactivada. Vuelve a abrir Fuentes.',
+  stream_expired: 'La fuente ha caducado o está desactivada. Elige otra fuente.',
   torrent_start: 'No se pudo iniciar el motor de torrents.',
   torrent_disk: 'No se pudo preparar la descarga temporal. Comprueba el espacio disponible.',
   torrent_timeout:
@@ -192,7 +202,7 @@ const messages: Record<string, string> = {
   torrent_file: 'El archivo solicitado no está en el torrent.',
   invalid_addon: 'El manifiesto o la respuesta del addon no es compatible.',
   unsupported_stream:
-    'Sin enlaces compatibles para esta acción. En Fuentes puedes elegir enlaces directos o torrents.',
+    'Los addons no ofrecen enlaces directos para esta acción. Elige la fuente al reproducir.',
   invalid_source: 'Comprueba la dirección, el usuario y la contraseña.',
   unauthorized: 'Acceso rechazado. Comprueba los datos y la vigencia de tu cuenta.',
   network: 'No se pudo contactar con el proveedor. Revisa la dirección y tu conexión.',
@@ -209,6 +219,7 @@ const messages: Record<string, string> = {
   busy: 'Hay otra operación en curso. Espera a que termine.',
   runtime: 'No se encuentra libmpv. Ejecuta scripts/prepare-player.ps1 y vuelve a intentarlo.',
   source: 'La emisión no está disponible. Prueba otro canal o actualiza la fuente.',
+  link: 'Este enlace no se puede reproducir. Prueba otra fuente o vuelve a intentarlo.',
   player: 'No se ha podido iniciar la reproducción.',
   no_guide: 'Esta fuente no ofrece una guía de programación.',
   invalid_guide: 'No se ha podido leer la guía de programación del proveedor.',
@@ -218,6 +229,14 @@ export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)
     ? (messages[error] ?? 'Error')
     : 'No se pudo completar la operación. Vuelve a intentarlo.';
+}
+/** The same entry before choosing a source. */
+export function unchosen(e: Entry): Entry {
+  const rest = { ...e };
+  delete rest.variant;
+  delete rest.stream;
+  delete rest.torrent;
+  return rest;
 }
 export const mediaKey = (e: Entry) => e.kind + '-' + e.id;
 export function time(seconds: number) {
@@ -259,6 +278,12 @@ export const api = {
     invoke<Candidate[]>('search_cinemeta', { kind, name }),
   addonChoices: (addon: number, item: Entry, video: string) =>
     invoke<Choice[]>('addon_choices', { addon, kind: item.kind, media: item.id, video }),
+  checkLink: (e: Entry) =>
+    invoke<Reach>('check_link', {
+      kind: e.kind,
+      media: e.id,
+      ...(e.stream ? { stream: e.stream } : { variant: e.variant }),
+    }),
   inspectAddon: (url: string) => invoke<AddonInfo>('inspect_addon', { url }),
   accounts: () =>
     isTauri()

@@ -37,6 +37,7 @@ pub fn run() {
             catalog::connect,
             catalog::inspect_addon,
             catalog::streams::addon_choices,
+            catalog::streams::check_link,
             catalog::streams::search_cinemeta,
             catalog::pick_playlist,
             catalog::remove,

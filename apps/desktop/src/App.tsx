@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, message, type Account } from './api';
 import { updateGuide } from './guide';
+import { forgetLinks } from './links';
 import { Welcome } from './Welcome';
 import { Library } from './Library';
 import { Settings } from './Settings';
@@ -29,6 +30,7 @@ export function App() {
     setError('');
     try {
       setAccounts(await api.activate(a.id, !a.active));
+      forgetLinks();
       update((n) => n + 1);
     } catch (e) {
       setError(message(e));
@@ -37,6 +39,7 @@ export function App() {
     }
   }
   function replace(a: Account) {
+    forgetLinks();
     setAccounts((list) => {
       const known = list?.some((x) => x.id === a.id);
       return known ? (list ?? []).map((x) => (x.id === a.id ? a : x)) : [...(list ?? []), a];

@@ -25,8 +25,7 @@ import {
   type Account,
   type Entry,
 } from './api';
-import { Streams } from './Streams';
-import { Episodes, Versions } from './Episodes';
+import { Episodes } from './Episodes';
 import { badges, runtime } from './facts';
 import { Flag } from './Flags';
 import { decimal, remaining } from './labels';
@@ -145,12 +144,6 @@ export function TitlePage({
         }
       : initial,
   );
-  const [picking, pick] = useState<{ entry: Entry; restart: boolean } | null>(null);
-  const [stremio, setStremio] = useState(false);
-  const addons = account.streamAddons ?? [];
-  function choose(entry: Entry) {
-    pick({ entry, restart: false });
-  }
   const [episodes, setEpisodes] = useState<Entry[]>([]);
   const [season, select] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -159,6 +152,7 @@ export function TitlePage({
   const handled = useRef(0);
   const notifyChange = useEffectEvent(changed);
   const [returned, setReturned] = useState(false);
+  const [watching, watch] = useState(playing);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -182,7 +176,6 @@ export function TitlePage({
         const cached = await api.title(account.id, kind, media);
         if (!active()) return;
         setItem(cached.item);
-        setStremio(cached.stremio);
         setError('');
         setEpisodes(cached.episodes);
         if (remote && (!cached.item.enriched || refresh > handled.current)) {
@@ -191,7 +184,6 @@ export function TitlePage({
           const fresh = await api.title(account.id, kind, media, true);
           if (!active()) return;
           setItem(fresh.item);
-          setStremio(fresh.stremio);
           setEpisodes(fresh.episodes);
           notifyChange();
           setError('');
@@ -245,13 +237,15 @@ export function TitlePage({
     ? (list.find((e) => e === preferred) ?? list.find((e) => resumeAt(e) > 0) ?? list[0])
     : item;
   const seen = series ? episodes.length > 0 && episodes.every(finished) : finished(item);
-  function play(entry: Entry, restart = false) {
-    if (stremio && addons.length && !entry.variant && !entry.stream) {
-      pick({ entry, restart });
-      return;
+  // Choosing a source may be cancelled, so only playback moves the page to what comes next.
+  if (playing !== watching) {
+    watch(playing);
+    if (playing) {
+      setReturned(true);
+      select(null);
     }
-    setReturned(true);
-    select(null);
+  }
+  function play(entry: Entry, restart = false) {
     start(entry, episodes, restart);
   }
   async function check() {
@@ -353,16 +347,6 @@ export function TitlePage({
                     : 'Reproducir'}
               </button>
             )}
-            {next && addons.length > 0 && (
-              <button
-                onClick={() => {
-                  choose(next);
-                }}
-              >
-                Fuentes
-              </button>
-            )}
-            {!series && <Versions account={account.id} item={item} play={play} />}
             <button
               aria-pressed={item.favorite}
               disabled={saving}
@@ -449,9 +433,7 @@ export function TitlePage({
       </section>
       {series && !(error && !episodes.length) && (
         <Episodes
-          account={account.id}
           episodes={episodes}
-          choose={addons.length ? choose : undefined}
           season={selected}
           metadata={m}
           busy={busy}
@@ -464,21 +446,6 @@ export function TitlePage({
                 : api.watched(account.id, item, value, selected ?? null),
             )
           }
-        />
-      )}
-      {picking && (
-        <Streams
-          title={item}
-          item={picking.entry}
-          addons={addons}
-          stremio={stremio}
-          close={() => {
-            pick(null);
-          }}
-          play={(stream, torrent) => {
-            pick(null);
-            play({ ...picking.entry, stream, torrent }, picking.restart);
-          }}
         />
       )}
       <TitleExtras account={account.id} item={item} sample={next} open={open} search={search} />

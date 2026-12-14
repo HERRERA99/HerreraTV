@@ -194,7 +194,7 @@ pub fn details(raw: &str, kind: &str, id: &str) -> Result<(BTreeMap<String, Stri
 }
 
 /// Transport details never cross the desktop IPC boundary.
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Location {
     /// Direct HTTP(S) link, including links resolved by a configured Debrid add-on.
     Direct(String),
@@ -209,6 +209,24 @@ pub struct Stream {
     pub label: String,
     /// Resolved address or magnet.
     pub location: Location,
+    /// Peers sharing the whole torrent, as reported by the add-on.
+    pub seeds: Option<u32>,
+    /// The add-on itself serves the link and may start work when it is opened, such as
+    /// adding a torrent to a Debrid account.
+    pub on_demand: bool,
+}
+
+/// Add-ons only report seeds inside their descriptions, such as `👤 45`.
+fn seeds(label: &str) -> Option<u32> {
+    let lower = label.to_lowercase();
+    ["👤", "👥", "🌱", "seeders:", "seeds:"]
+        .iter()
+        .find_map(|mark| {
+            let rest = lower.split_once(mark)?.1;
+            let rest = rest.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{fe0f}');
+            let end = rest.find(|c: char| !c.is_ascii_digit());
+            rest[..end.unwrap_or(rest.len())].parse().ok()
+        })
 }
 
 fn parse_stream(s: &Value) -> Option<Stream> {
@@ -263,14 +281,27 @@ fn parse_stream(s: &Value) -> Option<Stream> {
     if let Some(size) = s["behaviorHints"]["videoSize"].as_u64() {
         label.push_str(&format!(" · {:.2} GB", size as f64 / 1e9));
     }
-    Some(Stream { label, location })
+    Some(Stream {
+        seeds: matches!(location, Location::Torrent(..))
+            .then(|| seeds(&label))
+            .flatten(),
+        label,
+        location,
+        on_demand: false,
+    })
 }
 
 /// Fetch all selectable results. Distinguish an empty response from unsupported transports.
 pub fn streams(raw: &str, kind: &str, id: &str) -> Result<Vec<Stream>> {
     let response = resource(raw, "stream", kind, id)?;
     let rows = response["streams"].as_array().ok_or(INVALID)?;
-    let entries = rows.iter().filter_map(parse_stream).collect::<Vec<_>>();
+    let mut entries = rows.iter().filter_map(parse_stream).collect::<Vec<_>>();
+    let home = endpoint(raw)?;
+    for entry in &mut entries {
+        if let Location::Direct(url) = &entry.location {
+            entry.on_demand = Url::parse(url).is_ok_and(|u| u.host() == home.host());
+        }
+    }
     if entries.is_empty() && !rows.is_empty() {
         return Err("unsupported_stream");
     }
@@ -351,5 +382,14 @@ mod tests {
         assert_eq!(stream.label, "1080p H265");
         assert!(matches!(stream.location,Location::Torrent(m,Some(2)) if m.contains("tr=udp")));
         assert!(parse_stream(&serde_json::json!({"infoHash":"bad"})).is_none());
+        assert_eq!(stream.seeds, None);
+    }
+    #[test]
+    fn seeds_come_from_the_description() {
+        assert_eq!(seeds("1080p · 👤 45 💾 2.1 GB"), Some(45));
+        assert_eq!(seeds("👤 0"), Some(0));
+        assert_eq!(seeds("HD · Seeders: 7"), Some(7));
+        assert_eq!(seeds("👤 unknown"), None);
+        assert_eq!(seeds("1080p"), None);
     }
 }

@@ -170,7 +170,19 @@ pub(super) async fn variants(
     media: String,
 ) -> Result<Vec<Entry>> {
     let db = state.store()?;
-    background(move || db.variants(id, &kind, &media)).await
+    background(move || {
+        let mut list = db.variants(id, &kind, &media)?;
+        if id == 0 {
+            // Add-on catalogs describe titles. Their links come from `addon_choices`.
+            let addons = db.addons("")?;
+            list.retain(|v| {
+                let account = v.id.split(':').next().and_then(|n| n.parse().ok());
+                account.is_none_or(|n| !addons.contains(&n))
+            });
+        }
+        Ok(list)
+    })
+    .await
 }
 
 /// Download the programme guide. Only one import runs at a time.
@@ -579,6 +591,7 @@ pub(super) async fn play(
             let url = addon_stream(&db, provider, video_type, &raw)?;
             (raw, stremio::Location::Direct(url))
         } else {
+            streams::settle(provider)?;
             return Ok((
                 Vec::new(),
                 db.urls(provider, &kind, &[&raw])?,

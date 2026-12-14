@@ -185,6 +185,7 @@ pub(super) fn migrate_activity(db: &Connection) -> Result<()> {
 }
 
 impl Store {
+    /// Active add-ons with a resource, or all of them when it is empty.
     pub(crate) fn addons(&self, resource: &str) -> Result<Vec<i64>> {
         self.connect()?
             .prepare("SELECT id FROM accounts WHERE active=1 AND instr(addon,?1)>0 ORDER BY id")

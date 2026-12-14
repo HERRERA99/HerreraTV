@@ -31,6 +31,11 @@ fn cancel(id: Option<u32>) {
     }
 }
 
+/// A session is open or about to open.
+pub(super) fn active() -> bool {
+    CURRENT.lock().is_ok_and(|current| current.is_some())
+}
+
 pub(super) fn open(
     window: &WebviewWindow,
     session: u32,

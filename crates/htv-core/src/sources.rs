@@ -1,5 +1,6 @@
 //! Provider credentials, playlist import and Xtream Codes catalogs.
 mod metadata;
+pub mod reach;
 pub mod stremio;
 use crate::naming;
 use serde::{Deserialize, Serialize};

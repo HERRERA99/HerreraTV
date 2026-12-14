@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::{Library, Result, State, background, stremio};
+use super::{Library, Result, State, background, player, stremio};
+use htv_core::sources::reach::{Reach, reach};
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicU32, Ordering},
     },
     time::{Duration, Instant},
@@ -11,10 +12,13 @@ use std::{
 use stremio::Location;
 
 #[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Choice {
     key: u32,
     label: String,
     torrent: bool,
+    seeds: Option<u32>,
+    on_demand: bool,
 }
 
 struct Cached {
@@ -30,6 +34,19 @@ struct Cached {
 // Keep signed URLs and magnets out of the webview and persistent library.
 static CACHE: Mutex<VecDeque<Cached>> = Mutex::new(VecDeque::new());
 static NEXT: AtomicU32 = AtomicU32::new(1);
+// Accounts often allow one connection, so a check and the player take turns.
+static LINES: Mutex<BTreeMap<i64, Arc<Mutex<()>>>> = Mutex::new(BTreeMap::new());
+
+fn line(account: i64) -> Result<Arc<Mutex<()>>> {
+    let mut lines = LINES.lock().map_err(|_| "internal")?;
+    Ok(Arc::clone(lines.entry(account).or_default()))
+}
+
+/// Wait for a check in progress to release the connection of an account.
+pub(super) fn settle(account: i64) -> Result<()> {
+    drop(line(account)?.lock());
+    Ok(())
+}
 
 pub(super) fn resolve(
     key: u32,
@@ -113,8 +130,18 @@ pub(crate) async fn addon_choices(
             .into_iter()
             .take(500)
             .map(|s| {
-                let key = NEXT.fetch_add(1, Ordering::Relaxed);
                 let torrent = matches!(s.location, Location::Torrent(..));
+                // The same link keeps its key, so what is known about it stays valid.
+                let known = cache.iter().position(|c| {
+                    c.addon == addon
+                        && c.kind == kind
+                        && c.media == media
+                        && c.video == video
+                        && c.location == s.location
+                });
+                let key = known
+                    .and_then(|i| cache.remove(i))
+                    .map_or_else(|| NEXT.fetch_add(1, Ordering::Relaxed), |c| c.key);
                 if cache.len() >= 4096 {
                     cache.pop_front();
                 }
@@ -131,9 +158,45 @@ pub(crate) async fn addon_choices(
                     key,
                     label: s.label,
                     torrent,
+                    seeds: s.seeds,
+                    on_demand: s.on_demand,
                 }
             })
             .collect())
+    })
+    .await
+}
+
+/// Ask a link for its first bytes. Torrents have no server to ask.
+#[tauri::command]
+pub(crate) async fn check_link(
+    state: State<'_, Library>,
+    kind: String,
+    media: String,
+    variant: Option<String>,
+    stream: Option<u32>,
+) -> Result<Reach> {
+    if !matches!(kind.as_str(), "movie" | "episode") {
+        return Err("invalid");
+    }
+    let db = state.store()?;
+    background(move || {
+        if let Some(key) = stream {
+            let (_, location) = resolve(key, &kind, &media, &db.addons("stream")?)?;
+            return match location {
+                Location::Direct(url) => reach(&url),
+                Location::Torrent(..) => Err("invalid"),
+            };
+        }
+        let variant = variant.ok_or("invalid")?;
+        let (account, raw) = db.provider(0, &kind, &media, Some(&variant))?;
+        let urls = db.urls(account, &kind, &[&raw])?;
+        let line = line(account)?;
+        let _guard = line.lock().map_err(|_| "internal")?;
+        if player::active() {
+            return Err("busy");
+        }
+        reach(urls.first().ok_or("not_found")?)
     })
     .await
 }

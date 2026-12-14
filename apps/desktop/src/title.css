@@ -359,11 +359,6 @@
   font-size: 14px;
   font-weight: 500;
 }
-.episode-row select,
-.episode-row > button:not(.open, .mark) {
-  max-width: 28%;
-  margin-right: 10px;
-}
 .gallery > div {
   display: flex;
   gap: 12px;
@@ -451,6 +446,7 @@
 }
 .streams header {
   position: sticky;
+  z-index: 1;
   top: -24px;
   margin-top: -24px;
   background: var(--surface);
@@ -478,5 +474,88 @@
 }
 .stream-row strong {
   color: #ff999f;
-  min-width: 68px;
+  min-width: 58px;
+}
+.stream-row > span:not(.link) {
+  flex: 1;
+  min-width: 0;
+}
+.stream-row small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.stream-row small:empty {
+  display: none;
+}
+.streams section > .stream-line,
+.streams .plain {
+  margin-bottom: 0;
+}
+.stream-row + .plain {
+  margin-top: 8px;
+}
+.streams .plain {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.streams h3 {
+  margin: 0;
+}
+.streams header h2 {
+  margin: 2px 0 0;
+}
+.streams header p {
+  margin: 4px 0 0;
+}
+.link {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 7px;
+  max-width: 42%;
+  color: var(--state);
+  font-size: 13px;
+  font-weight: 600;
+}
+.link .spin {
+  width: 14px;
+  height: 14px;
+}
+.link i:not(.spin) {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state);
+}
+.link small {
+  width: 100%;
+  justify-content: flex-end;
+}
+.link.good {
+  --state: #5fd38a;
+}
+.link.fair {
+  --state: #ffd16b;
+}
+.link.bad {
+  --state: #ff8087;
+}
+.link.unknown {
+  --state: var(--muted);
+}
+.stream-row:has(.link.bad) > :not(.link) {
+  opacity: 0.55;
+}
+.match {
+  margin-top: 22px;
+  border-top: 1px solid #ffffff1a;
+  padding-top: 14px;
+  font-size: 14px;
+}
+.match summary {
+  cursor: pointer;
+  color: var(--muted);
 }

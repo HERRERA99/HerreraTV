@@ -1,38 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react';
 import { Check, Play } from 'lucide-react';
-import { api, finished, resumeAt, type Entry, type Metadata } from './api';
+import { finished, resumeAt, type Entry, type Metadata } from './api';
 import { badges, date, runtime } from './facts';
 import { Flags } from './Flags';
 import { decimal, remaining } from './labels';
 import { codes } from './languages';
 
 interface Props {
-  account: number;
   episodes: Entry[];
   season: number | undefined;
   /** Metadata of the series, with what is known about each season. */
   metadata: Metadata;
   busy: boolean;
   select: (season: number) => void;
-  choose: ((e: Entry) => void) | undefined;
   play: (episode: Entry) => void;
   /** Change the watched state of an episode, or of the season on screen. */
   mark: (value: boolean, episode?: Entry) => void;
 }
 const seasonName = (n: number) => (n === 0 ? 'Especiales' : 'Temporada ' + String(n));
 
-export function Episodes({
-  account,
-  episodes,
-  season,
-  metadata,
-  busy,
-  select,
-  play,
-  choose,
-  mark,
-}: Props) {
+export function Episodes({ episodes, season, metadata, busy, select, play, mark }: Props) {
   const seasons = Array.from(new Set(episodes.map((e) => e.season ?? 1)));
   const list = episodes.filter((e) => (e.season ?? 1) === season);
   const about = (key: string) => metadata[['season', season ?? 0, key].join('.')];
@@ -129,17 +116,6 @@ export function Episodes({
                 {resumeAt(e) > 0 && <small className="left">{remaining(e)}</small>}
               </div>
             </button>
-            {choose && (
-              <button
-                aria-label={'Fuentes de ' + e.title}
-                onClick={() => {
-                  choose(e);
-                }}
-              >
-                Fuentes
-              </button>
-            )}
-            <Versions account={account} item={e} play={play} />
             <button
               className="mark"
               aria-pressed={done}
@@ -155,53 +131,5 @@ export function Episodes({
         );
       })}
     </section>
-  );
-}
-
-export function Versions({
-  account,
-  item,
-  play,
-}: {
-  account: number;
-  item: Entry;
-  play: (entry: Entry) => void;
-}) {
-  const [versions, setVersions] = useState<Entry[]>([]);
-  const [failed, fail] = useState(false);
-  if (item.sources < 2) return null;
-  if (!versions.length)
-    return (
-      <button
-        onClick={() =>
-          void api
-            .variants(account, item)
-            .then(setVersions)
-            .catch(() => {
-              fail(true);
-            })
-        }
-      >
-        {failed ? 'Reintentar' : 'Otras versiones (' + String(item.sources) + ')'}
-      </button>
-    );
-  return (
-    <select
-      value=""
-      aria-label={'Reproducir versión de ' + item.title}
-      onChange={(event) => {
-        const variant = event.target.value;
-        if (variant) play({ ...item, variant });
-      }}
-    >
-      <option disabled value="">
-        Reproducir versión…
-      </option>
-      {versions.map((v) => (
-        <option key={v.id} value={v.id}>
-          {v.label}
-        </option>
-      ))}
-    </select>
   );
 }
