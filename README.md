@@ -19,8 +19,12 @@ The local installer made by `pnpm build` includes libmpv. For development, fetch
 Open **Ajustes → Añadir fuente → Addon de Stremio**, enter a manifest URL and review
 the advertised capabilities before installation. The initial import reads the default
 page of up to 24 compatible movie and series catalogs per add-on. Active metadata,
-stream and subtitle add-ons can receive Stremio title or episode IDs. Playback uses
-the first compatible direct HTTP(S) stream.
+stream and subtitle add-ons can receive Stremio title or episode IDs. Open **Fuentes** on a movie or episode,
+including IPTV entries. Confirm a Cinemeta search result or enter the IMDb ID when
+missing. Searches send the query to Cinemeta and the selection is remembered locally.
+Select a direct HTTP(S) link (including add-on-resolved Debrid links) or a torrent.
+Progress stays with the library entry. Torrent playback uses temporary disk space
+and exposes your IP to peers. Use trusted providers and authorized content.
 
 ## Library and playback
 

@@ -25,6 +25,7 @@ import {
   type Account,
   type Entry,
 } from './api';
+import { Streams } from './Streams';
 import { Episodes, Versions } from './Episodes';
 import { badges, runtime } from './facts';
 import { Flag } from './Flags';
@@ -144,6 +145,12 @@ export function TitlePage({
         }
       : initial,
   );
+  const [picking, pick] = useState<{ entry: Entry; restart: boolean } | null>(null);
+  const [stremio, setStremio] = useState(false);
+  const addons = account.streamAddons ?? [];
+  function choose(entry: Entry) {
+    pick({ entry, restart: false });
+  }
   const [episodes, setEpisodes] = useState<Entry[]>([]);
   const [season, select] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -175,6 +182,7 @@ export function TitlePage({
         const cached = await api.title(account.id, kind, media);
         if (!active()) return;
         setItem(cached.item);
+        setStremio(cached.stremio);
         setError('');
         setEpisodes(cached.episodes);
         if (remote && (!cached.item.enriched || refresh > handled.current)) {
@@ -183,6 +191,7 @@ export function TitlePage({
           const fresh = await api.title(account.id, kind, media, true);
           if (!active()) return;
           setItem(fresh.item);
+          setStremio(fresh.stremio);
           setEpisodes(fresh.episodes);
           notifyChange();
           setError('');
@@ -226,6 +235,7 @@ export function TitlePage({
       : undefined) ??
     (latest && finished(latest) ? episodes[episodes.indexOf(latest) + 1] : latest) ??
     episodes.find((e) => resumeAt(e) > 0) ??
+    episodes.find((e) => e.season !== 0 && !finished(e)) ??
     episodes.find((e) => !finished(e)) ??
     episodes[0];
   const selected =
@@ -236,6 +246,10 @@ export function TitlePage({
     : item;
   const seen = series ? episodes.length > 0 && episodes.every(finished) : finished(item);
   function play(entry: Entry, restart = false) {
+    if (stremio && addons.length && !entry.variant && !entry.stream) {
+      pick({ entry, restart });
+      return;
+    }
     setReturned(true);
     select(null);
     start(entry, episodes, restart);
@@ -339,6 +353,15 @@ export function TitlePage({
                     : 'Reproducir'}
               </button>
             )}
+            {next && addons.length > 0 && (
+              <button
+                onClick={() => {
+                  choose(next);
+                }}
+              >
+                Fuentes
+              </button>
+            )}
             {!series && <Versions account={account.id} item={item} play={play} />}
             <button
               aria-pressed={item.favorite}
@@ -428,6 +451,7 @@ export function TitlePage({
         <Episodes
           account={account.id}
           episodes={episodes}
+          choose={addons.length ? choose : undefined}
           season={selected}
           metadata={m}
           busy={busy}
@@ -440,6 +464,21 @@ export function TitlePage({
                 : api.watched(account.id, item, value, selected ?? null),
             )
           }
+        />
+      )}
+      {picking && (
+        <Streams
+          title={item}
+          item={picking.entry}
+          addons={addons}
+          stremio={stremio}
+          close={() => {
+            pick(null);
+          }}
+          play={(stream, torrent) => {
+            pick(null);
+            play({ ...picking.entry, stream, torrent }, picking.restart);
+          }}
         />
       )}
       <TitleExtras account={account.id} item={item} sample={next} open={open} search={search} />

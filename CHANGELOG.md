@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Clean provider prefixes and grouped format labels while keeping original names searchable.
-- Review and install Stremio manifests, import movie and series catalogs and resolve metadata, direct HTTP(S) links and subtitles. Schema 6 updates display names and stores add-on capabilities.
+- Review and install Stremio manifests, import movie and series catalogs and resolve metadata, direct HTTP(S) links and subtitles. Choose direct links or torrents from active add-ons for IPTV and Stremio titles, with optional Cinemeta matching and shared progress. Schema 6 updates display names and stores add-on capabilities.
 
 - Enable multiple sources together in Settings. Matching channels, movies, series and episodes share one library entry and viewing state. Each provider keeps its own playback variants. The SQLite schema upgrades to version 5.
 

@@ -18,6 +18,9 @@ extend-exclude = [
 htv = "htv"
 
 # Spanish interface copy
+manifiesto = "manifiesto"
+participantes = "participantes"
+directos = "directos"
 Serie = "Serie"
 utiliza = "utiliza"
 historial = "historial"

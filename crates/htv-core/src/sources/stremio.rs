@@ -193,15 +193,137 @@ pub fn details(raw: &str, kind: &str, id: &str) -> Result<(BTreeMap<String, Stri
     Ok((metadata(meta), videos))
 }
 
-/// Resolve the first playable direct stream, excluding external players and custom headers.
-pub fn stream(raw: &str, kind: &str, id: &str) -> Result<String> {
+/// Transport details never cross the desktop IPC boundary.
+#[derive(Clone)]
+pub enum Location {
+    /// Direct HTTP(S) link, including links resolved by a configured Debrid add-on.
+    Direct(String),
+    /// BitTorrent v1 magnet with an optional file index.
+    Torrent(String, Option<usize>),
+}
+
+/// A display label plus the private playback location.
+#[derive(Clone)]
+pub struct Stream {
+    /// Provider description, including quality, language and size when supplied.
+    pub label: String,
+    /// Resolved address or magnet.
+    pub location: Location,
+}
+
+fn parse_stream(s: &Value) -> Option<Stream> {
+    let location = if let Some(url) = s["url"].as_str().and_then(|v| http_url(v, None)) {
+        if !s["behaviorHints"]["proxyHeaders"].is_null() {
+            return None;
+        }
+        Location::Direct(url.into())
+    } else {
+        let hash = s["infoHash"].as_str()?;
+        if hash.len() != 40 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let file = if s["fileIdx"].is_null() {
+            None
+        } else {
+            Some(usize::try_from(s["fileIdx"].as_u64()?).ok()?)
+        };
+        let mut magnet = Url::parse(&format!("magnet:?xt=urn:btih:{hash}")).ok()?;
+        for entry in array(&s["sources"]).iter().filter_map(text).take(32) {
+            if let Some(tracker) = entry.strip_prefix("tracker:")
+                && let Ok(url) = Url::parse(tracker)
+                && matches!(url.scheme(), "http" | "https" | "udp")
+                && url.host().is_some()
+            {
+                magnet.query_pairs_mut().append_pair("tr", tracker);
+            }
+        }
+        Location::Torrent(magnet.into(), file)
+    };
+    let mut parts = Vec::new();
+    for field in [
+        &s["name"],
+        &s["title"],
+        &s["description"],
+        &s["behaviorHints"]["filename"],
+    ] {
+        if let Some(label) = field.as_str() {
+            for line in label
+                .lines()
+                .map(str::trim)
+                .filter(|v| !v.is_empty() && !v.contains("://") && !v.contains("magnet:"))
+                .take(5)
+            {
+                if !parts.contains(&line) {
+                    parts.push(line);
+                }
+            }
+        }
+    }
+    let mut label = parts.join(" · ").chars().take(500).collect::<String>();
+    if let Some(size) = s["behaviorHints"]["videoSize"].as_u64() {
+        label.push_str(&format!(" · {:.2} GB", size as f64 / 1e9));
+    }
+    Some(Stream { label, location })
+}
+
+/// Fetch all selectable results. Distinguish an empty response from unsupported transports.
+pub fn streams(raw: &str, kind: &str, id: &str) -> Result<Vec<Stream>> {
     let response = resource(raw, "stream", kind, id)?;
-    array(&response["streams"])
-        .iter()
-        .filter(|s| s["behaviorHints"]["proxyHeaders"].is_null())
-        .find_map(|s| http_url(s["url"].as_str()?, None))
-        .map(String::from)
+    let rows = response["streams"].as_array().ok_or(INVALID)?;
+    let entries = rows.iter().filter_map(parse_stream).collect::<Vec<_>>();
+    if entries.is_empty() && !rows.is_empty() {
+        return Err("unsupported_stream");
+    }
+    Ok(entries)
+}
+
+/// Direct-only probe for file track inspection.
+pub fn stream(raw: &str, kind: &str, id: &str) -> Result<String> {
+    streams(raw, kind, id)?
+        .into_iter()
+        .find_map(|s| match s.location {
+            Location::Direct(url) => Some(url),
+            _ => None,
+        })
         .ok_or("unsupported_stream")
+}
+
+/// Candidate returned by an explicit Cinemeta search.
+#[derive(Serialize)]
+pub struct Match {
+    /// IMDb title identifier.
+    pub id: String,
+    /// Name to confirm before choosing the match.
+    pub name: String,
+    /// Release year or series range.
+    pub year: String,
+}
+
+/// Look up a movie or series by name, leaving disambiguation to the viewer.
+pub fn search(kind: &str, name: &str) -> Result<Vec<Match>> {
+    if !matches!(kind, "series" | "movie") || name.trim().is_empty() || name.len() > 512 {
+        return Err(INVALID);
+    }
+    let mut url = endpoint("https://v3-cinemeta.strem.io/manifest.json")?;
+    url.path_segments_mut()
+        .map_err(|_| INVALID)?
+        .pop()
+        .push("catalog")
+        .push(kind)
+        .push("top")
+        .push(&format!("search={}.json", name.trim()));
+    let response = json(&url)?;
+    Ok(array(&response["metas"])
+        .iter()
+        .filter_map(|row| {
+            Some(Match {
+                id: text(&row["id"])?.into(),
+                name: text(&row["name"])?.into(),
+                year: text(&row["releaseInfo"]).unwrap_or_default().into(),
+            })
+        })
+        .take(20)
+        .collect())
 }
 
 /// Direct subtitle tracks with language tags for the native player.
@@ -216,4 +338,18 @@ pub fn subtitles(raw: &str, kind: &str, id: &str) -> Result<Vec<(String, String)
         })
         .take(12)
         .collect())
+}
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+    #[test]
+    fn torrent_file_and_trackers() {
+        let value = serde_json::json!({"infoHash":"0123456789abcdef0123456789abcdef01234567","fileIdx":2,
+            "sources":["tracker:udp://example.invalid:80","dht:node"],"title":"1080p H265\nhttps://private.invalid/key"});
+        let stream = parse_stream(&value).unwrap();
+        assert_eq!(stream.label, "1080p H265");
+        assert!(matches!(stream.location,Location::Torrent(m,Some(2)) if m.contains("tr=udp")));
+        assert!(parse_stream(&serde_json::json!({"infoHash":"bad"})).is_none());
+    }
 }

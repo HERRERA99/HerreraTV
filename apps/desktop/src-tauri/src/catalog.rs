@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+pub(crate) mod streams;
 use crate::{
     player,
     storage::{Account, Broadcast, Entry, Facets, Listing, OnAir, Page, Scope, Shelf, Store},
@@ -249,6 +250,7 @@ pub(super) async fn category_rows(
 
 #[derive(serde::Serialize)]
 pub(super) struct Title {
+    stremio: bool,
     item: Entry,
     episodes: Vec<Entry>,
 }
@@ -315,7 +317,23 @@ pub(super) async fn title_info(
         } else {
             Vec::new()
         };
-        Ok(Title { item, episodes })
+        let (provider, _) = db.provider(id, &kind, &media, None)?;
+        let stremio = db.source(provider)?.kind == "stremio";
+        let mut item = item;
+        if !item.metadata.contains_key("imdb")
+            && item.sources > 1
+            && let Some(imdb) = db
+                .variants(id, &kind, &media)?
+                .into_iter()
+                .find_map(|v| v.metadata.get("imdb").cloned())
+        {
+            item.metadata.insert("imdb".into(), imdb);
+        }
+        Ok(Title {
+            item,
+            episodes,
+            stremio,
+        })
     })
     .await
 }
@@ -513,6 +531,7 @@ pub(super) struct Request {
     kind: String,
     media: String,
     variant: Option<String>,
+    stream: Option<u32>,
     session: u32,
     start: f64,
     volume: f64,
@@ -539,25 +558,38 @@ pub(super) async fn play(
     }
     let db = state.store()?;
     let live = kind == "live";
-    player::reserve(request.session)?;
+    let cancel = player::reserve(request.session)?;
     let choice = request.variant.clone();
-    let (sources, urls, external_subtitles) = background(move || {
+    let (sources, mut urls, external_subtitles, torrent) = background(move || {
         if live && id == 0 {
             let (items, urls) = db.live_sources(&media)?;
-            return Ok((items, urls, Vec::new()));
+            return Ok((items, urls, Vec::new(), None));
         }
         if live {
             let sources = db.variants(id, &kind, &media)?;
             let ids = sources.iter().map(|s| s.id.as_str()).collect::<Vec<_>>();
             let urls = db.urls(id, &kind, &ids)?;
-            return Ok((sources, urls, Vec::new()));
+            return Ok((sources, urls, Vec::new(), None));
         }
         let (provider, raw) = db.provider(id, &kind, &media, choice.as_deref())?;
-        if db.source(provider)?.kind != "stremio" {
-            return Ok((Vec::new(), db.urls(provider, &kind, &[&raw])?, Vec::new()));
-        }
         let video_type = if kind == "episode" { "series" } else { "movie" };
-        let url = addon_stream(&db, provider, video_type, &raw)?;
+        let (raw, location) = if let Some(key) = request.stream {
+            streams::resolve(key, &kind, &media, &db.addons("stream")?)?
+        } else if db.source(provider)?.kind == "stremio" {
+            let url = addon_stream(&db, provider, video_type, &raw)?;
+            (raw, stremio::Location::Direct(url))
+        } else {
+            return Ok((
+                Vec::new(),
+                db.urls(provider, &kind, &[&raw])?,
+                Vec::new(),
+                None,
+            ));
+        };
+        let (urls, torrent) = match location {
+            stremio::Location::Direct(url) => (vec![url], None),
+            stremio::Location::Torrent(magnet, file) => (Vec::new(), Some((magnet, file))),
+        };
         let mut tracks = Vec::new();
         for addon in db.addons("subtitles")? {
             if let Ok(source) = db.source(addon)
@@ -566,10 +598,16 @@ pub(super) async fn play(
                 tracks.extend(subs);
             }
         }
-        Ok((Vec::new(), vec![url], tracks))
+        Ok((Vec::new(), urls, tracks, torrent))
     })
     .await?;
+    let guard = cancel.clone().drop_guard();
+    let p2p = torrent.is_some();
+    if let Some((magnet, file)) = torrent {
+        urls.push(crate::torrent::open(magnet, file, cancel).await?);
+    }
     let options = Options {
+        p2p,
         live,
         start: request.start,
         volume: request.volume,
@@ -580,6 +618,7 @@ pub(super) async fn play(
         external_subtitles,
     };
     player::open(&window, request.session, urls, options)?;
+    guard.disarm();
     Ok(sources)
 }
 

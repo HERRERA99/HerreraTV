@@ -415,3 +415,68 @@
     gap: 12px;
   }
 }
+
+.streams {
+  width: min(720px, 94vw);
+  max-height: 85vh;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid #ffffff24;
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 24px 80px #0009;
+}
+.streams::backdrop {
+  background: #000b;
+  backdrop-filter: blur(6px);
+}
+.streams p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.streams section {
+  margin-top: 22px;
+}
+.streams h3 {
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.stream-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+}
+.streams header {
+  position: sticky;
+  top: -24px;
+  margin-top: -24px;
+  background: var(--surface);
+  padding: 20px 0 12px;
+  border-bottom: 1px solid #ffffff1a;
+}
+.streams input {
+  background: #090909;
+  padding: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.streams input[type='number'] {
+  width: 85px;
+}
+.stream-row {
+  width: 100%;
+  margin-top: 8px;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.stream-row strong {
+  color: #ff999f;
+  min-width: 68px;
+}

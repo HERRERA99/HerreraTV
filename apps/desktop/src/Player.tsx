@@ -411,7 +411,12 @@ function Playback({
           persist(recorded);
         }
         // Files know their languages better than the catalog does.
-        if (!live && !listed && s.tracks.some((t) => t.kind === 'audio' && normalize(t.lang))) {
+        if (
+          !item.stream &&
+          !live &&
+          !listed &&
+          s.tracks.some((t) => t.kind === 'audio' && normalize(t.lang))
+        ) {
           listed = true;
           const tags = (kind: Track['kind']) =>
             s.tracks
@@ -440,6 +445,7 @@ function Playback({
         id: account,
         kind: item.kind,
         media: item.id,
+        ...(item.stream ? { stream: item.stream } : {}),
         ...(item.variant ? { variant: item.variant } : {}),
         session: token,
         volume: storedVolume(),
@@ -574,7 +580,12 @@ function Playback({
                   (status.retries > 1 ? ' · intento ' + String(status.retries) : '')}
             </small>
           ) : (
-            !started && caption && <small>{caption}</small>
+            !started &&
+            (item.torrent ? (
+              <small>Preparando torrent · Esperando datos de otros pares…</small>
+            ) : (
+              caption && <small>{caption}</small>
+            ))
           )}
         </div>
       )}

@@ -11,7 +11,7 @@ export function addonCapabilities(resources: string[]) {
   const labels: Record<string, string> = {
     catalog: 'Catálogo',
     meta: 'Fichas',
-    stream: 'Reproducción HTTP(S)',
+    stream: 'Proveedor de streams',
     subtitles: 'Subtítulos',
   };
   return resources
@@ -25,7 +25,22 @@ export interface Source {
   username: string;
   password: string;
 }
+export interface Choice {
+  key: number;
+  label: string;
+  torrent: boolean;
+}
+export interface Candidate {
+  id: string;
+  name: string;
+  year: string;
+}
+export interface Addon {
+  id: number;
+  name: string;
+}
 export interface Account {
+  streamAddons?: Addon[];
   active: boolean;
   resources?: string[];
   id: number;
@@ -49,6 +64,8 @@ export type MediaKind = 'live' | 'movie' | 'series' | 'episode';
 export type Filter = Exclude<MediaKind, 'episode'> | 'favorites' | 'recent' | '';
 export type Metadata = Record<string, string | undefined>;
 export interface Entry {
+  stream?: number;
+  torrent?: boolean;
   variant?: string;
   metadata?: Metadata;
   enriched?: boolean;
@@ -166,9 +183,16 @@ export const sources = {
 };
 
 const messages: Record<string, string> = {
+  stream_expired: 'La fuente ha caducado o está desactivada. Vuelve a abrir Fuentes.',
+  torrent_start: 'No se pudo iniciar el motor de torrents.',
+  torrent_disk: 'No se pudo preparar la descarga temporal. Comprueba el espacio disponible.',
+  torrent_timeout:
+    'No se recibieron los datos del torrent a tiempo. Prueba otra fuente con más semillas.',
+  torrent_metadata: 'No se pudo obtener la información del torrent. Prueba otra fuente.',
+  torrent_file: 'El archivo solicitado no está en el torrent.',
   invalid_addon: 'El manifiesto o la respuesta del addon no es compatible.',
   unsupported_stream:
-    'No hay enlaces HTTP o HTTPS directos. Comprueba los addons de reproducción activos.',
+    'Sin enlaces compatibles para esta acción. En Fuentes puedes elegir enlaces directos o torrents.',
   invalid_source: 'Comprueba la dirección, el usuario y la contraseña.',
   unauthorized: 'Acceso rechazado. Comprueba los datos y la vigencia de tu cuenta.',
   network: 'No se pudo contactar con el proveedor. Revisa la dirección y tu conexión.',
@@ -231,6 +255,10 @@ export interface Track {
 }
 
 export const api = {
+  searchCinemeta: (kind: string, name: string) =>
+    invoke<Candidate[]>('search_cinemeta', { kind, name }),
+  addonChoices: (addon: number, item: Entry, video: string) =>
+    invoke<Choice[]>('addon_choices', { addon, kind: item.kind, media: item.id, video }),
   inspectAddon: (url: string) => invoke<AddonInfo>('inspect_addon', { url }),
   accounts: () =>
     isTauri()
@@ -266,7 +294,12 @@ export const api = {
   categoryRows: (id: number, groups: [CatalogKind, string][]) =>
     invoke<Entry[][]>('category_rows', { id, groups, safe: preferences().safe }),
   title: (id: number, kind: CatalogKind, media: string, refresh = false) =>
-    invoke<{ item: Entry; episodes: Entry[] }>('title_info', { id, kind, media, refresh }),
+    invoke<{ item: Entry; episodes: Entry[]; stremio: boolean }>('title_info', {
+      id,
+      kind,
+      media,
+      refresh,
+    }),
   favorite: (id: number, e: Entry) =>
     invoke<null>('favorite', { id, kind: e.kind, media: e.id, value: !e.favorite }),
   progress: (id: number, e: Entry, position: number, duration: number) =>

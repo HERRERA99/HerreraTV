@@ -170,6 +170,8 @@ fn validate_languages(list: &str) -> Result<()> {
 /// Initial state for a session.
 #[derive(Clone, Default)]
 pub struct Options {
+    /// Allow time for peers to deliver pieces after a seek.
+    pub p2p: bool,
     /// Live sources reconnect and never seek.
     pub live: bool,
     /// Resume position in seconds.
@@ -291,7 +293,16 @@ impl Session {
             ("start", start.as_str()),
             ("volume", &volume),
             ("mute", if self.status.muted { "yes" } else { "no" }),
-            ("network-timeout", if self.rotates() { "6" } else { "8" }),
+            (
+                "network-timeout",
+                if self.options.p2p {
+                    "60"
+                } else if self.rotates() {
+                    "6"
+                } else {
+                    "8"
+                },
+            ),
         ];
         if self.options.live {
             // A short head start absorbs jitter and gives time to notice a silent connection.
@@ -479,7 +490,15 @@ impl Session {
                 previous = pos;
             }
             let rotates = self.rotates();
-            if progress.elapsed() > if rotates { IMPATIENCE } else { PATIENCE } {
+            if progress.elapsed()
+                > if self.options.p2p {
+                    Duration::from_secs(75)
+                } else if rotates {
+                    IMPATIENCE
+                } else {
+                    PATIENCE
+                }
+            {
                 return Ok(Outcome::Left(Reason::Stalled));
             }
             let number = |key| {

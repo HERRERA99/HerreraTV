@@ -30,6 +30,11 @@ url = "2"
 zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls", "disable-upload"] }
+tempfile = "3"
+tokio = { version = "1", features = ["io-util", "net", "time", "macros"] }
+tokio-util = { version = "0.7", features = ["io", "rt"] }
 windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [lints]

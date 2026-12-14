@@ -142,6 +142,7 @@ export function App() {
   const current: Account = {
     ...(active.find((a) => a.kind === 'xtream' || a.kind === 'stremio') ?? active[0] ?? first),
     id: 0,
+    streamAddons: active.filter((a) => a.resources?.includes('stream')),
     name:
       active.length === 1 ? (active[0]?.name ?? '') : String(active.length) + ' fuentes activas',
   };

@@ -155,6 +155,12 @@ beforeEach(() => {
   calls = [];
   accounts = [account];
   status = playing;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   Element.prototype.scrollIntoView = () => undefined;
   Object.assign(globalThis, { isTauri: true });
   serve((command, args) => {
@@ -741,4 +747,79 @@ it('reviews the manifest before saving an addon', async () => {
   await screen.findByRole('navigation');
   expect(called('connect')[0]).toMatchObject({ name: 'Cinema', source: { kind: 'stremio', url } });
   expect(JSON.stringify(localStorage)).not.toContain('private');
+});
+
+const provider: Account = {
+  ...account,
+  kind: 'stremio',
+  resources: ['stream'],
+  name: 'Cinema',
+  id: 88,
+};
+
+it('chooses a torrent for an IPTV movie after confirming a Cinemeta match', async () => {
+  accounts = [
+    account,
+    provider,
+    { ...provider, id: 89, name: 'Extra' },
+    { ...provider, id: 90, active: false },
+  ];
+  const film = entry({ position: 82, duration: 900, enriched: true });
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'movie')
+      return { items: [film], total: 1, categories: [] };
+    if (command === 'title_info') return { item: film, episodes: [] };
+    if (command === 'search_cinemeta') return [{ name: 'Abismo', year: '2024', id: 'tt12345' }];
+    if (command === 'addon_choices')
+      return args.addon === 88 ? [{ key: 34, torrent: true, label: '1080p ESP' }] : [];
+    return undefined;
+  });
+  render(<App />);
+  await card('Abismo');
+  fireEvent.click(await screen.findByRole('button', { name: 'Fuentes' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Buscar' }),
+  );
+  fireEvent.click(await screen.findByText(/2024 · tt12345/));
+  expect(await screen.findByText('Sin resultados para este título.')).toBeVisible();
+  expect(called('addon_choices').map((a) => a.addon)).toEqual([88, 89]);
+  fireEvent.click(await screen.findByText('1080p ESP'));
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '1', start: 82, stream: 34 } });
+  });
+});
+
+it('prefers regular episodes and queries the chosen IPTV episode using its series ID', async () => {
+  accounts = [account, provider];
+  const series = entry({
+    id: '5',
+    kind: 'series',
+    title: 'Faro',
+    enriched: true,
+    metadata: { imdb: 'tt789' },
+  });
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'series')
+      return { items: [series], total: 1, categories: [] };
+    if (command === 'title_info')
+      return {
+        item: series,
+        episodes: [entry({ ...chapters[0], id: 'special', season: 0 }), ...chapters],
+      };
+    if (command === 'addon_choices') return [{ key: 45, label: 'HD', torrent: false }];
+    return undefined;
+  });
+  render(<App />);
+  await card('Faro');
+  expect(await screen.findByText('Ver T1 · E1')).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Fuentes de Capítulo 2' }));
+  fireEvent.click(await screen.findByText('Directo'));
+  expect(called('addon_choices')[0]).toMatchObject({
+    video: 'tt789:1:2',
+    media: '12',
+    kind: 'episode',
+  });
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '12', stream: 45 } });
+  });
 });

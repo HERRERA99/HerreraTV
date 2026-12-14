@@ -1,0 +1,9 @@
+[package]
+name = "ringbuf"
+version = "0.4.8+htv"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+ringbuf-fixed = { package = "ringbuf", version = "0.5.2" }

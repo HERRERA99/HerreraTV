@@ -2,17 +2,33 @@
 use htv_player::{Options, Player, Status};
 use std::sync::Mutex;
 use tauri::WebviewWindow;
+use tokio_util::sync::CancellationToken;
 
 // Only a single playback window is supported. Late cleanup, property polls
 // and slider updates must never affect a newer media session.
 static PLAYER: Mutex<Option<(u32, Player)>> = Mutex::new(None);
 
 // Resolution may outlive the page when an add-on is slow.
-static PENDING: Mutex<Option<u32>> = Mutex::new(None);
+static CURRENT: Mutex<Option<(u32, CancellationToken)>> = Mutex::new(None);
 
-pub(super) fn reserve(session: u32) -> Result<(), &'static str> {
-    *PENDING.lock().map_err(|_| "player")? = Some(session);
-    Ok(())
+pub(super) fn reserve(session: u32) -> Result<CancellationToken, &'static str> {
+    let token = CancellationToken::new();
+    if let Some((_, old)) = CURRENT
+        .lock()
+        .map_err(|_| "player")?
+        .replace((session, token.clone()))
+    {
+        old.cancel();
+    }
+    Ok(token)
+}
+
+fn cancel(id: Option<u32>) {
+    if let Ok(mut current) = CURRENT.lock()
+        && let Some((_, token)) = current.take_if(|(session, _)| id.is_none_or(|v| v == *session))
+    {
+        token.cancel();
+    }
 }
 
 pub(super) fn open(
@@ -21,11 +37,10 @@ pub(super) fn open(
     urls: Vec<String>,
     options: Options,
 ) -> Result<(), &'static str> {
-    let mut pending = PENDING.lock().map_err(|_| "player")?;
-    if *pending != Some(session) {
+    let current = CURRENT.lock().map_err(|_| "player")?;
+    if current.as_ref().map(|(id, _)| *id) != Some(session) {
         return Err("stopped");
     }
-    *pending = None;
     let parent = window.hwnd().map_err(|_| "window")?.0 as isize;
     let mut slot = PLAYER.lock().map_err(|_| "player")?;
     let player = Player::open(parent, urls, options)?;
@@ -34,9 +49,7 @@ pub(super) fn open(
 }
 
 pub(super) fn stop() {
-    if let Ok(mut pending) = PENDING.lock() {
-        *pending = None;
-    }
+    cancel(None);
     if let Ok(mut slot) = PLAYER.lock() {
         *slot = None;
     }
@@ -50,10 +63,7 @@ pub(super) fn control(
     value: Option<f64>,
 ) -> Result<Option<Status>, &'static str> {
     if matches!(action, "exit" | "stop") {
-        let mut pending = PENDING.lock().map_err(|_| "player")?;
-        if *pending == Some(session) {
-            *pending = None;
-        }
+        cancel(Some(session));
     }
     let mut slot = PLAYER.lock().map_err(|_| "player")?;
     if action == "exit" {

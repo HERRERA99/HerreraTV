@@ -80,6 +80,7 @@ export function Library({ account, settings, generation, notice, dismiss }: Prop
   useEffect(() => {
     if (!detail || playing) return;
     const key = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape' || (event.altKey && event.key === 'ArrowLeft')) {
         event.preventDefault();
         back();

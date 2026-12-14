@@ -15,13 +15,24 @@ interface Props {
   metadata: Metadata;
   busy: boolean;
   select: (season: number) => void;
+  choose: ((e: Entry) => void) | undefined;
   play: (episode: Entry) => void;
   /** Change the watched state of an episode, or of the season on screen. */
   mark: (value: boolean, episode?: Entry) => void;
 }
 const seasonName = (n: number) => (n === 0 ? 'Especiales' : 'Temporada ' + String(n));
 
-export function Episodes({ account, episodes, season, metadata, busy, select, play, mark }: Props) {
+export function Episodes({
+  account,
+  episodes,
+  season,
+  metadata,
+  busy,
+  select,
+  play,
+  choose,
+  mark,
+}: Props) {
   const seasons = Array.from(new Set(episodes.map((e) => e.season ?? 1)));
   const list = episodes.filter((e) => (e.season ?? 1) === season);
   const about = (key: string) => metadata[['season', season ?? 0, key].join('.')];
@@ -118,6 +129,16 @@ export function Episodes({ account, episodes, season, metadata, busy, select, pl
                 {resumeAt(e) > 0 && <small className="left">{remaining(e)}</small>}
               </div>
             </button>
+            {choose && (
+              <button
+                aria-label={'Fuentes de ' + e.title}
+                onClick={() => {
+                  choose(e);
+                }}
+              >
+                Fuentes
+              </button>
+            )}
             <Versions account={account} item={e} play={play} />
             <button
               className="mark"

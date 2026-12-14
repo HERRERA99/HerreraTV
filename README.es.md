@@ -27,11 +27,19 @@ Desde **Ajustes → Añadir fuente → Addon de Stremio**, pega el enlace a `man
 pulsa **Revisar addon** y comprueba sus funciones antes de instalarlo. Puedes activar
 varios addons para combinar catálogos, fichas, reproducción y subtítulos.
 
-Esta primera versión importa la página inicial de hasta 24 catálogos de películas y
-series por addon. Para reproducir un título de Stremio hace falta un addon activo que
-devuelva un enlace HTTP(S) directo. Se usa el primer enlace compatible. Los addons
-activos de fichas, reproducción y subtítulos pueden recibir el identificador del título
-o episodio de Stremio.
+Se importa la página inicial de hasta 24 catálogos compatibles por addon. También
+puedes instalar un proveedor que solo ofrezca streams. Abre **Fuentes** en la ficha
+de una película o junto al episodio que quieras ver, incluso desde una lista IPTV.
+Si falta el ID de IMDb, busca el título en Cinemeta y confirma la coincidencia o
+escribe el ID (por ejemplo, `tt0944947`). La elección se guarda en el dispositivo.
+Puedes cambiarla y ajustar la temporada y el episodio antes de elegir fuente.
+
+Los addons activos reciben el identificador de la película o episodio. La búsqueda
+por nombre envía el texto a Cinemeta. Elige un enlace HTTP(S) directo (incluidos
+los que resuelva tu addon con Debrid) o un torrent. El progreso se comparte con
+la versión IPTV. Los torrents se descargan en una carpeta temporal y exponen tu IP
+a otros participantes. La disponibilidad depende de los pares conectados. Usa
+fuentes de confianza y comprueba que tienes permiso para reproducir el contenido.
 
 ## Qué puedes hacer
 

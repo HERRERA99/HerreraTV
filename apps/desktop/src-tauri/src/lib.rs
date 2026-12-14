@@ -6,6 +6,8 @@ mod catalog;
 mod player;
 #[cfg(windows)]
 mod storage;
+#[cfg(windows)]
+mod torrent;
 
 #[tauri::command]
 fn app_info() -> htv_api::AppInfo {
@@ -34,6 +36,8 @@ pub fn run() {
             catalog::activate,
             catalog::connect,
             catalog::inspect_addon,
+            catalog::streams::addon_choices,
+            catalog::streams::search_cinemeta,
             catalog::pick_playlist,
             catalog::remove,
             catalog::subscription,
