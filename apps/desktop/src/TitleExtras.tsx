@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, episodeLabel, mediaKey, type Entry } from './api';
 import { about, people, technical, type Fact } from './facts';
+import { Presence } from './Presence';
 import { Rail } from './Rails';
 
 interface Props {
@@ -55,7 +56,7 @@ function Gallery({ images }: { images: string[] }) {
   return (
     <section className="gallery" aria-label="Imágenes">
       <h3>Imágenes</h3>
-      <div>
+      <div className="images">
         {list.map((src, i) => (
           <button
             key={src}
@@ -76,18 +77,20 @@ function Gallery({ images }: { images: string[] }) {
           </button>
         ))}
       </div>
-      {selected && (
-        <button
-          className="lightbox"
-          aria-label="Cerrar imagen"
-          autoFocus
-          onClick={() => {
-            select(null);
-          }}
-        >
-          <img alt="" referrerPolicy="no-referrer" src={selected} />
-        </button>
-      )}
+      <Presence>
+        {selected && (
+          <button
+            className="lightbox"
+            aria-label="Cerrar imagen"
+            autoFocus
+            onClick={() => {
+              select(null);
+            }}
+          >
+            <img alt="" referrerPolicy="no-referrer" src={selected} />
+          </button>
+        )}
+      </Presence>
     </section>
   );
 }

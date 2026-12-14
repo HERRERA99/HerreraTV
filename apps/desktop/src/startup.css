@@ -1,0 +1,88 @@
+/* The mark covers the page until the first screen is ready. index.html links this file, so
+   it applies before React starts. */
+#startup {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #090909;
+  pointer-events: none;
+}
+#startup img {
+  width: clamp(88px, 15vh, 144px);
+  animation: mark 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+#startup.done {
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+@keyframes mark {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* What React adds below the mark while the library opens. */
+.startup {
+  position: fixed;
+  z-index: 11;
+  top: calc(50% + clamp(44px, 7.5vh, 72px) + 30px);
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 0 24px;
+  text-align: center;
+}
+.startup > p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 15px;
+  color: var(--muted);
+}
+/* Quick launches end before the line appears. */
+.startup .line {
+  position: relative;
+  width: 132px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #ffffff1f;
+  animation: show 0.3s 0.7s both;
+}
+.startup .line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: travel 1.15s ease-in-out infinite;
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes travel {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #startup img {
+    animation: none;
+  }
+  #startup.done {
+    transition: none;
+  }
+  .startup .line {
+    display: none;
+  }
+}

@@ -14,28 +14,38 @@ use htv_core::{
 use htv_player::Options;
 use std::{
     collections::BTreeMap,
-    path::Path,
+    path::PathBuf,
     sync::{Arc, Mutex},
 };
 use tauri::{State, WebviewWindow};
+use tokio::sync::OnceCell;
 
 type Result<T> = std::result::Result<T, &'static str>;
 pub(super) struct Library {
-    db: Result<Arc<Store>>,
+    file: PathBuf,
+    db: OnceCell<Arc<Store>>,
     // Serialize catalog replacements and deletes, but let reads proceed during downloads.
     writer: Arc<Mutex<()>>,
     guide: Arc<Mutex<()>>,
 }
 impl Library {
-    pub(super) fn new(path: &Path) -> Self {
+    pub(super) fn new(file: PathBuf) -> Self {
         Self {
-            db: Store::open(path).map(Arc::new),
+            file,
+            db: OnceCell::new(),
             writer: Arc::default(),
             guide: Arc::default(),
         }
     }
-    fn store(&self) -> Result<Arc<Store>> {
-        self.db.clone()
+    /// The library, opened by the first caller away from the window thread. Upgrading a large
+    /// one takes a while, and everyone else waits for it. A failure is not kept, so the next
+    /// call tries again.
+    pub(super) async fn store(&self) -> Result<Arc<Store>> {
+        let open = || {
+            let file = self.file.clone();
+            background(move || Store::open(&file).map(Arc::new))
+        };
+        self.db.get_or_try_init(open).await.cloned()
     }
 }
 
@@ -52,7 +62,7 @@ pub(super) async fn accounts(
     state: State<'_, Library>,
     selected: Option<i64>,
 ) -> Result<Vec<Account>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.initialize_accounts(selected)).await
 }
 
@@ -62,7 +72,7 @@ pub(super) async fn activate(
     id: i64,
     active: bool,
 ) -> Result<Vec<Account>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.activate(id, active)).await
 }
 
@@ -78,7 +88,7 @@ pub(super) async fn connect(
     name: String,
     source: Option<Source>,
 ) -> Result<Account> {
-    let db = state.store()?;
+    let db = state.store().await?;
     let writer = Arc::clone(&state.writer);
     background(move || {
         let _guard = writer.try_lock().map_err(|_| "busy")?;
@@ -105,7 +115,7 @@ pub(super) async fn connect(
 
 #[tauri::command]
 pub(super) async fn remove(state: State<'_, Library>, id: i64) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     let writer = Arc::clone(&state.writer);
     background(move || {
         let _guard = writer.try_lock().map_err(|_| "busy")?;
@@ -117,7 +127,7 @@ pub(super) async fn remove(state: State<'_, Library>, id: i64) -> Result<()> {
 /// Subscription limits reported by the provider.
 #[tauri::command]
 pub(super) async fn subscription(state: State<'_, Library>, id: i64) -> Result<Subscription> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || sources::subscription(&db.source(id)?)).await
 }
 
@@ -127,7 +137,7 @@ pub(super) async fn browse(
     id: i64,
     mut listing: Listing,
 ) -> Result<Page> {
-    let db = state.store()?;
+    let db = state.store().await?;
     listing.limit = listing.limit.clamp(1, 100);
     background(move || db.browse(id, &listing)).await
 }
@@ -139,7 +149,7 @@ pub(super) async fn facets(
     kind: String,
     safe: bool,
 ) -> Result<Facets> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.facets(id, &kind, safe)).await
 }
 
@@ -150,7 +160,7 @@ pub(super) async fn recommend(
     language: String,
     day: u64,
 ) -> Result<Vec<Shelf>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.recommend(id, &language, day)).await
 }
 
@@ -161,7 +171,7 @@ pub(super) async fn similar(
     kind: String,
     media: String,
 ) -> Result<Vec<Entry>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.similar(id, &kind, &media)).await
 }
 
@@ -172,7 +182,7 @@ pub(super) async fn variants(
     kind: String,
     media: String,
 ) -> Result<Vec<Entry>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         let mut list = db.variants(id, &kind, &media)?;
         if id == 0 {
@@ -192,7 +202,7 @@ pub(super) async fn variants(
 /// correction that the running import does not know about.
 #[tauri::command]
 pub(super) async fn refresh_guide(state: State<'_, Library>, id: i64, wait: bool) -> Result<u32> {
-    let db = state.store()?;
+    let db = state.store().await?;
     let busy = Arc::clone(&state.guide);
     background(move || {
         let _guard = if wait {
@@ -216,7 +226,7 @@ pub(super) async fn on_air(
     id: i64,
     media: Vec<String>,
 ) -> Result<Vec<OnAir>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.on_air(id, &media)).await
 }
 
@@ -229,7 +239,7 @@ pub(super) async fn timetable(
     from: i64,
     to: i64,
 ) -> Result<Vec<Timetable>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.timetable(id, media, from, to)).await
 }
 
@@ -239,7 +249,7 @@ pub(super) async fn guide_channels(
     state: State<'_, Library>,
     query: String,
 ) -> Result<Vec<Candidate>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.guide_channels(&query)).await
 }
 
@@ -251,7 +261,7 @@ pub(super) async fn link_guide(
     media: String,
     target: Option<Target>,
 ) -> Result<bool> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.link_guide(id, &media, target.as_ref())).await
 }
 
@@ -263,7 +273,7 @@ pub(super) async fn schedule(
     media: String,
     fetch: bool,
 ) -> Result<Vec<Broadcast>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         let stored = db.schedule(id, &media)?;
         // The short listing belongs to the match that the viewer replaced.
@@ -301,7 +311,7 @@ pub(super) async fn category_rows(
     groups: Vec<(String, String)>,
     safe: bool,
 ) -> Result<Vec<Vec<Entry>>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.category_rows(id, &groups, safe)).await
 }
 
@@ -323,7 +333,7 @@ pub(super) async fn title_info(
     if !matches!(kind.as_str(), "movie" | "series") {
         return Err("invalid");
     }
-    let db = state.store()?;
+    let db = state.store().await?;
     let writer = Arc::clone(&state.writer);
     background(move || {
         if refresh {
@@ -403,7 +413,7 @@ pub(super) async fn favorite(
     media: String,
     value: bool,
 ) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.favorite(id, &kind, &media, value)).await
 }
 
@@ -416,7 +426,7 @@ pub(super) async fn progress(
     position: f64,
     duration: f64,
 ) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.progress(id, &kind, &media, position, duration)).await
 }
 
@@ -429,7 +439,7 @@ pub(super) async fn watched(
     season: Option<u32>,
     value: bool,
 ) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.watched(id, &kind, &media, season, value)).await
 }
 
@@ -440,13 +450,13 @@ pub(super) async fn dismiss(
     kind: String,
     media: String,
 ) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.dismiss(id, &kind, &media)).await
 }
 
 #[tauri::command]
 pub(super) async fn clear_history(state: State<'_, Library>, id: i64, scope: Scope) -> Result<u32> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || db.clear_history(id, &scope)).await
 }
 
@@ -461,7 +471,7 @@ pub(super) async fn save_tracks(
     subtitles: String,
     variant: Option<String>,
 ) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         let (id, media) = db.provider(id, &kind, &media, variant.as_deref())?;
         db.save_tracks(id, &kind, &media, &audio, &subtitles, BTreeMap::new())
@@ -495,7 +505,7 @@ pub(super) async fn probe(
     if !matches!(kind.as_str(), "movie" | "episode") {
         return Err("invalid");
     }
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         let (id, media) = db.provider(id, &kind, &media, None)?;
         let urls = if db.source(id)?.kind == "stremio" {
@@ -526,7 +536,7 @@ pub(super) async fn open_link(
     media: String,
     site: String,
 ) -> Result<()> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         let item = db.title(id, &kind, &media)?;
         open_page(&link(&kind, &site, &item.metadata)?)
@@ -615,7 +625,7 @@ pub(super) async fn play(
     if !matches!(kind.as_str(), "movie" | "episode" | "live") {
         return Err("invalid");
     }
-    let db = state.store()?;
+    let db = state.store().await?;
     let live = kind == "live";
     let cancel = player::reserve(request.session)?;
     let choice = request.variant.clone();
@@ -719,6 +729,25 @@ pub(super) async fn pick_playlist(window: WebviewWindow) -> Result<Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_library_that_fails_to_open_can_be_retried() {
+        let folder = std::env::temp_dir().join(format!("herreratv-retry-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("folder");
+        let file = folder.join("library.sqlite3");
+        // A folder where the database should be is a failure that can go away.
+        std::fs::create_dir(&file).expect("obstacle");
+        let library = Library::new(file.clone());
+        tauri::async_runtime::block_on(async {
+            assert!(library.store().await.is_err());
+            std::fs::remove_dir(&file).expect("obstacle removed");
+            let first = library.store().await.expect("opened");
+            let second = library.store().await.expect("opened");
+            assert!(Arc::ptr_eq(&first, &second));
+        });
+        drop(library);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
 
     #[test]
     fn links_only_reach_known_sites() {

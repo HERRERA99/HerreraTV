@@ -30,7 +30,9 @@ import { badges, runtime } from './facts';
 import { Flag } from './Flags';
 import { decimal, remaining } from './labels';
 import { codes } from './languages';
+import { Presence, Reaction } from './Presence';
 import { TitleExtras } from './TitleExtras';
+import { Trailer } from './Trailer';
 import './title.css';
 
 function Art({ item }: { item: Entry }) {
@@ -156,6 +158,7 @@ export function TitlePage({
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [trailer, watchTrailer] = useState(false);
   const backButton = useRef<HTMLButtonElement>(null);
   const kind = series ? 'series' : 'movie';
 
@@ -200,8 +203,9 @@ export function TitlePage({
     };
   }, [account.id, kind, media, playing, refresh, remote]);
 
-  /** Run a change and read the page again. */
+  /** Run a change and read the page again. Buttons stay enabled, or they would lose the focus. */
   async function apply(job: () => Promise<unknown>) {
+    if (saving) return;
     setSaving(true);
     setSaveError('');
     try {
@@ -349,16 +353,18 @@ export function TitlePage({
             )}
             <button
               aria-pressed={item.favorite}
-              disabled={saving}
+              aria-busy={saving}
               onClick={() => void apply(() => api.favorite(account.id, item))}
             >
-              {item.favorite ? <BookmarkCheck size={19} /> : <BookmarkPlus size={19} />}Mi lista
+              <Reaction on={item.favorite}>
+                {item.favorite ? <BookmarkCheck size={19} /> : <BookmarkPlus size={19} />}
+              </Reaction>
+              Mi lista
             </button>
             {m.trailer && (
               <button
-                title="Ver el tráiler en el navegador"
                 onClick={() => {
-                  link('trailer');
+                  watchTrailer(true);
                 }}
               >
                 <Clapperboard size={19} />
@@ -383,10 +389,12 @@ export function TitlePage({
                 aria-pressed={seen}
                 title={seen ? 'Marcar como no vista' : 'Marcar como vista'}
                 aria-label={seen ? 'Marcar como no vista' : 'Marcar como vista'}
-                disabled={saving}
+                aria-busy={saving}
                 onClick={() => void apply(() => api.watched(account.id, item, !seen))}
               >
-                <Check size={19} />
+                <Reaction on={seen}>
+                  <Check size={19} />
+                </Reaction>
               </button>
             )}
           </div>
@@ -449,6 +457,21 @@ export function TitlePage({
         />
       )}
       <TitleExtras account={account.id} item={item} sample={next} open={open} search={search} />
+      <Presence>
+        {trailer && (
+          <Trailer
+            title={item.title}
+            video={m.trailer ?? ''}
+            close={() => {
+              watchTrailer(false);
+            }}
+            browse={() => {
+              watchTrailer(false);
+              link('trailer');
+            }}
+          />
+        )}
+      </Presence>
     </main>
   );
 }

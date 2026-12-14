@@ -5,6 +5,7 @@ import { addonCapabilities, api, message, sources, type Account, type Subscripti
 import { Eraser } from './Eraser';
 import { updateGuide } from './guide';
 import { common, placeName } from './languages';
+import { PhoneRemote } from './PhoneRemote';
 import { prefer, usePreferences } from './preferences';
 import { Toggle } from './Toggle';
 import type { Updates } from './updates';
@@ -149,6 +150,7 @@ function Preferences({ account, changed }: { account: Account; changed: () => vo
           }}
         />
       </section>
+      <PhoneRemote />
       <h2>Historial</h2>
       <section className="account">
         <p>Se guarda solo en este equipo y se usa para continuar títulos y recomendarte otros.</p>
@@ -177,6 +179,8 @@ export function Settings({
   updates,
 }: Props) {
   const [deleting, confirm] = useState<number | null>(null);
+  // Focus follows the question and its answer.
+  const [kept, keep] = useState<number | null>(null);
   const [guide, report] = useState<{ id?: number; busy: boolean; text: string }>({
     busy: false,
     text: '',
@@ -264,9 +268,11 @@ export function Settings({
               </p>
               <div className="actions">
                 <button
+                  autoFocus
                   disabled={busy}
                   onClick={() => {
                     confirm(null);
+                    keep(a.id);
                   }}
                 >
                   Cancelar
@@ -298,6 +304,7 @@ export function Settings({
                 Editar
               </button>
               <button
+                autoFocus={kept === a.id}
                 disabled={busy}
                 onClick={() => {
                   confirm(a.id);

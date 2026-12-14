@@ -60,6 +60,8 @@ to play, **Elegir otra fuente** returns to the list with that link marked.
 - **[Movie](assets/movie.jpg) and [series](assets/series.jpg) pages** with ratings, people, images, languages, technical data, other versions and similar titles. Xtream details are fetched on demand and cached.
 - **Discovery** with local recommendations, filters by genre, language, year, rating, quality and watched state, and six sort orders.
 - **Local library** with favorites, search, playback progress, watched marks and a history you can erase in whole or in part.
+- **Phone remote** in the browser of a phone on the same network, paired with a QR code and off by default.
+- **Trailers** inside the title page, kept out of the history.
 - **Stream panel** with speed, buffer, bitrate, frame rate, dropped frames and interruptions.
 
 Screenshots use the test provider.

@@ -317,8 +317,3 @@ fieldset button.primary {
     padding-block: 9px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-  }
-}

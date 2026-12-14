@@ -15,6 +15,7 @@ interface Props {
 /** Erases viewing history after a confirmation in place. */
 export function Eraser({ account, name, label, scope, done }: Props) {
   const [asking, ask] = useState(false);
+  const [answered, answer] = useState(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   async function erase() {
@@ -33,8 +34,10 @@ export function Eraser({ account, name, label, scope, done }: Props) {
   if (!asking)
     return (
       <button
+        autoFocus={answered}
         onClick={() => {
           ask(true);
+          answer(true);
         }}
       >
         <Trash2 size={17} />

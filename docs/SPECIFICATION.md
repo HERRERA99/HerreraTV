@@ -1,6 +1,6 @@
 # HerreraTV Desktop specification
 
-[Roadmap](ROADMAP.md) · [Implementation status](FEATURES.md) · [Architecture](adr/README.md)
+[Roadmap](ROADMAP.md) · [Implementation status](FEATURES.md) · [Planned features](PLANNED-FEATURES.md) · [Architecture](adr/README.md)
 
 ## Product
 
@@ -20,8 +20,13 @@ viewing depends on the subscription. See [feature status](FEATURES.md) for what 
 3. Persist a successful snapshot. Refresh on demand and when stale on launch.
    Show last update and retry on failure. Keep the previous snapshot on interrupted imports.
    Show unavailable saved items separately until they can be matched again.
-4. On removal, identify affected local data and ask before deleting the source, credentials
-   and linked personal data. Other accounts must remain intact.
+4. On removal, identify affected local data and ask before deleting the source and its
+   credentials. Preserve personal state for shared titles and unavailable saved items.
+   Other sources must remain intact.
+5. In the planned [multi-source catalog](PLANNED-FEATURES.md#multiple-active-sources),
+   Settings controls which saved sources are active. Each source refreshes independently.
+   Browsing, search and the guide show the active union. A single entry exposes the
+   available playback variants of a matched channel, movie or episode.
 
 ## Viewing
 
@@ -65,6 +70,12 @@ then a stable non-secret identifier. Leave ambiguous matches unresolved. Never u
 rotating signed URL or display title alone to associate progress. Store secrets, including
 credential-bearing URLs, outside plain SQLite. Resolve playback locations in Rust.
 See [storage](adr/0003-sqlite-storage.md) and [security](../SECURITY.md).
+
+The planned unified catalog adds a source-independent identity for each matched channel,
+movie, series and episode. Source records keep provider IDs, refresh state, credentials
+and playable variants. Personal state and list entries attach to the unified identity so
+they survive source changes. The profiles feature then scopes personal state to a local
+profile. On upgrade, migrate existing personal data into the default profile.
 
 ## Desktop implementation
 

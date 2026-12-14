@@ -9,6 +9,7 @@
 | [0006 · Independent clients](0006-platforms.md) | Accepted |
 | [0008 · Local application layer](0008-local-api.md) | Accepted |
 | [0009 · Releases and updates](0009-updates.md) | Accepted |
+| [0010 · Phone remote](0010-phone-remote.md) | Accepted, physical phone check pending |
 
 Numbers are stable. Retired decisions remain in Git history. Use the [template](template.md)
 for new records and link the relevant [feature](../FEATURES.md).

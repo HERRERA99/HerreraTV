@@ -1,0 +1,43 @@
+.pairing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px 28px;
+  padding: 18px 0;
+  border-top: 1px solid #ffffff14;
+}
+.pairing p {
+  margin: 0;
+}
+.pairing > div {
+  flex: 1 1 260px;
+}
+.pairing b {
+  user-select: text;
+}
+/* Dark on white with a quiet zone. Cameras need both. */
+.qr {
+  width: 190px;
+  border-radius: 10px;
+  background: #fff;
+  fill: #000;
+}
+.pairing output {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+.phone {
+  cursor: default;
+}
+.phone svg {
+  margin-right: 10px;
+  vertical-align: -3px;
+  color: var(--muted);
+}
+.account.remote > .plan {
+  margin: 8px 0 0;
+}

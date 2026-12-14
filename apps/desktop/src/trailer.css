@@ -1,0 +1,74 @@
+/* Nothing may cover the frame while it plays. Controls stay above and below it. */
+.trailer {
+  width: min(94vw, 1280px, (100vh - 170px) * 16 / 9);
+  min-width: 480px;
+  max-width: none;
+  max-height: none;
+  padding: 16px 20px 14px;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid #ffffff24;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #000b;
+}
+.trailer::backdrop {
+  background: #000d;
+}
+.trailer header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.trailer h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.trailer header button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+.trailer [aria-disabled='true'] {
+  opacity: 0.52;
+}
+.trailer .screen {
+  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #000;
+  text-align: center;
+}
+.trailer .screen p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 24px 20px;
+}
+.trailer iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* Without a connection the browser shows its own page here. */
+  opacity: 0;
+}
+.trailer iframe.ready {
+  opacity: 1;
+}
+.trailer .hint {
+  margin-top: 10px;
+}

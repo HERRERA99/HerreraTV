@@ -61,6 +61,7 @@ beforeEach(() => {
         case 'category_rows':
           return (args as { groups: unknown[] }).groups.map(() => []);
         case 'control':
+        case 'remote_status':
           return null;
         default:
           return [];
@@ -146,6 +147,21 @@ it('leaves the notice behind the player until playback ends', async () => {
     expect(notice()?.closest('[inert]')).toBeNull();
   });
   expect(notice()).not.toBeNull();
+});
+
+it('offers the new version when the library does not open', async () => {
+  found = ready;
+  mockIPC(
+    (command) =>
+      command === 'accounts'
+        ? // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+          Promise.reject('database')
+        : found,
+    { shouldMockEvents: true },
+  );
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'Reintentar' })).toHaveFocus();
+  expect(notice()).toBeVisible();
 });
 
 it('asks before everything when automatic updates are off', async () => {
