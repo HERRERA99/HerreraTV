@@ -8,11 +8,26 @@ An open-source Windows 11 player for **live TV, movies and series**. Each device
 connect directly to your provider. No HerreraTV account, ads or telemetry. Bring your own
 authorized sources. HerreraTV includes no playlists or content.
 
-**Current state · 0.2.0**. Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history, progress and recommendations stay on the device. There is no published release yet. The interface is in Spanish.
+[Download the latest version](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Changes](CHANGELOG.md)
+
+Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history, progress and recommendations stay on the device. The interface is in Spanish.
 
 ![HerreraTV on Windows](assets/desktop.jpg)
 
-The local installer made by `pnpm build` includes libmpv. For development, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
+## Install and update
+
+Download `HerreraTV_<version>_x64-setup.exe` from the latest release and open it. It installs
+for your user, without administrator rights. The installer has no Windows certificate, so
+SmartScreen may warn the first time. Check that the file comes from this repository before
+choosing **More info → Run anyway**.
+
+After that the app updates itself. It looks for a new version on GitHub at start and every six
+hours, downloads it when nothing is playing and installs it when you restart or close the app.
+Your library and settings are kept. **Ajustes → Actualizaciones** shows the state and can turn it
+off. Versions built before the first published release need one manual install.
+[How updates are verified](docs/adr/0009-updates.md).
+
+The installer made by `pnpm build` also includes libmpv. For development, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 
 ## Stremio add-ons
 

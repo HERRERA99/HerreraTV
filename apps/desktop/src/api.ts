@@ -249,6 +249,14 @@ const messages: Record<string, string> = {
   no_guide: 'Esta fuente no ofrece una guía de programación.',
   invalid_guide: 'No se ha podido leer la guía de programación del proveedor.',
   browser: 'No se ha podido abrir el navegador.',
+  update_network: 'No se pudo conectar con GitHub para buscar actualizaciones. Revisa tu conexión.',
+  update_manifest: 'GitHub no ha devuelto una versión válida. Vuelve a intentarlo más tarde.',
+  update_signature:
+    'Se ha descartado la actualización porque su firma no es válida. Tu versión sigue intacta.',
+  update_playing: 'Termina la reproducción antes de actualizar.',
+  update_copies: 'Cierra las demás ventanas de HerreraTV antes de actualizar.',
+  update_blocked:
+    'Windows no ha permitido abrir el instalador. Descarga la versión nueva desde GitHub.',
 };
 export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)
@@ -290,6 +298,12 @@ export function episodeLabel(e: Entry, withTitle = true) {
   return withTitle && e.series ? [number, e.title].filter(Boolean).join('  ') : number;
 }
 
+export type Update =
+  | { state: 'idle' | 'unsupported' | 'checking' | 'current' }
+  | { state: 'waiting' | 'ready'; version: string }
+  | { state: 'downloading'; version: string; received: number; total: number | null }
+  | { state: 'failed'; error: string };
+
 export interface Track {
   kind: 'audio' | 'sub';
   id: number;
@@ -299,6 +313,13 @@ export interface Track {
 }
 
 export const api = {
+  info: () => invoke<{ name: string; version: string }>('app_info'),
+  updateStatus: () => invoke<Update>('update_status'),
+  /** Remembers the choice until the application closes. Checks at once when enabled. */
+  automaticUpdates: (enabled: boolean) => invoke<null>('automatic_updates', { enabled }),
+  checkUpdate: () => invoke<null>('check_update'),
+  installUpdate: () => invoke<null>('install_update'),
+  openReleases: () => invoke<null>('open_releases'),
   searchCinemeta: (kind: string, name: string) =>
     invoke<Candidate[]>('search_cinemeta', { kind, name }),
   addonChoices: (addon: number, item: Entry, video: string) =>

@@ -13,6 +13,8 @@ export interface Preferences {
   grouped: boolean;
   /** Hide adult content. */
   safe: boolean;
+  /** Look for new versions, download them and install them on close. */
+  updates: boolean;
 }
 
 const key = 'preferences';
@@ -22,6 +24,7 @@ const initial: Preferences = {
   auto: true,
   grouped: true,
   safe: true,
+  updates: true,
 };
 const listeners = new Set<() => void>();
 let raw: string | null = null;

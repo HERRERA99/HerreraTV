@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 use htv_player::{Options, Player, Status};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use tauri::WebviewWindow;
+use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
 // Only a single playback window is supported. Late cleanup, property polls
@@ -11,15 +12,16 @@ static PLAYER: Mutex<Option<(u32, Player)>> = Mutex::new(None);
 // Resolution may outlive the page when an add-on is slow.
 static CURRENT: Mutex<Option<(u32, CancellationToken)>> = Mutex::new(None);
 
+// Follows `CURRENT`. Background transfers wait for playback to end.
+static PLAYING: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::Sender::new(false));
+
 pub(super) fn reserve(session: u32) -> Result<CancellationToken, &'static str> {
     let token = CancellationToken::new();
-    if let Some((_, old)) = CURRENT
-        .lock()
-        .map_err(|_| "player")?
-        .replace((session, token.clone()))
-    {
+    let mut current = CURRENT.lock().map_err(|_| "player")?;
+    if let Some((_, old)) = current.replace((session, token.clone())) {
         old.cancel();
     }
+    PLAYING.send_replace(true);
     Ok(token)
 }
 
@@ -28,7 +30,13 @@ fn cancel(id: Option<u32>) {
         && let Some((_, token)) = current.take_if(|(session, _)| id.is_none_or(|v| v == *session))
     {
         token.cancel();
+        PLAYING.send_replace(false);
     }
+}
+
+/// Tells when playback starts and ends.
+pub(super) fn playing() -> watch::Receiver<bool> {
+    PLAYING.subscribe()
 }
 
 /// A session is open or about to open.

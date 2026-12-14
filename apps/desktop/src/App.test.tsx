@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { App } from './App';
 import {
@@ -132,6 +132,8 @@ function fallback(command: string, args: Args): unknown {
     case 'clear_history':
     case 'refresh_guide':
       return 0;
+    case 'update_status':
+      return { state: 'idle' };
     case 'check_link':
       return { delay: 120, size: null };
     case 'recommend':
@@ -147,11 +149,14 @@ function fallback(command: string, args: Args): unknown {
 }
 /** Record every call and answer it. `undefined` uses the default answer. */
 function serve(answer: (command: string, args: Args) => unknown) {
-  mockIPC((command, payload) => {
-    const args = (payload ?? {}) as Args;
-    calls.push([command, args]);
-    return answer(command, args) ?? fallback(command, args);
-  });
+  mockIPC(
+    (command, payload) => {
+      const args = (payload ?? {}) as Args;
+      calls.push([command, args]);
+      return answer(command, args) ?? fallback(command, args);
+    },
+    { shouldMockEvents: true },
+  );
 }
 
 let calls: [string, Args][];
@@ -163,7 +168,7 @@ const actions = () => called('control').filter((a) => a.action !== 'status');
 beforeEach(() => {
   localStorage.clear();
   forgetLinks();
-  prefer({ language: 'es', subtitles: '', auto: true, grouped: true, safe: true });
+  prefer({ language: 'es', subtitles: '', auto: true, grouped: true, safe: true, updates: true });
   calls = [];
   accounts = [account];
   status = playing;
@@ -236,7 +241,10 @@ beforeEach(() => {
     }
   });
 });
-afterEach(() => {
+afterEach(async () => {
+  // The page stops listening to events before the mocks go away.
+  cleanup();
+  await Promise.resolve();
   clearMocks();
 });
 

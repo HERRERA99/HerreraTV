@@ -28,6 +28,7 @@ so additional details load again on the next visit. M3U pages use local data onl
 | `favorite`, `progress`, `watched`, `dismiss`, `clear_history` | Personal state |
 | `play`, `control`, `probe`, `save_tracks` | Playback, commands with status, and languages of a file |
 | `open_link` | Trailer, IMDb or TMDB page in the browser |
+| `app_info`, `update_status`, `check_update`, `automatic_updates`, `install_update`, `open_releases` | Version and [updates](0009-updates.md) |
 
 `play` returns the interchangeable sources of a channel, the chosen one first, so the page can
 name them. `control` refers to them by position. `open_link` receives a media ID and a site.

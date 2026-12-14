@@ -519,7 +519,6 @@ pub(super) async fn probe(
 /// Open a public page about a title in the default browser. The address is built here from
 /// validated identifiers, so the page cannot open anything else.
 #[tauri::command]
-#[allow(unsafe_code)]
 pub(super) async fn open_link(
     state: State<'_, Library>,
     id: i64,
@@ -527,33 +526,36 @@ pub(super) async fn open_link(
     media: String,
     site: String,
 ) -> Result<()> {
-    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
     let db = state.store()?;
     background(move || {
         let item = db.title(id, &kind, &media)?;
-        let url: Vec<u16> = link(&kind, &site, &item.metadata)?
-            .encode_utf16()
-            .chain([0])
-            .collect();
-        // SAFETY: both strings are terminated and outlive the call.
-        let result = unsafe {
-            ShellExecuteW(
-                std::ptr::null_mut(),
-                windows_sys::w!("open"),
-                url.as_ptr(),
-                std::ptr::null(),
-                std::ptr::null(),
-                SW_SHOWNORMAL,
-            )
-        };
-        // Values up to 32 are error codes.
-        if result as isize > 32 {
-            Ok(())
-        } else {
-            Err("browser")
-        }
+        open_page(&link(&kind, &site, &item.metadata)?)
     })
     .await
+}
+
+/// Opens an address in the default browser.
+#[allow(unsafe_code)]
+pub(crate) fn open_page(address: &str) -> Result<()> {
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let url: Vec<u16> = address.encode_utf16().chain([0]).collect();
+    // SAFETY: both strings are terminated and outlive the call.
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            windows_sys::w!("open"),
+            url.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // Values up to 32 are error codes.
+    if result as isize > 32 {
+        Ok(())
+    } else {
+        Err("browser")
+    }
 }
 
 fn link(kind: &str, site: &str, metadata: &BTreeMap<String, String>) -> Result<String> {
