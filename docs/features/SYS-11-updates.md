@@ -94,8 +94,10 @@ States: `idle`, `unsupported`, `checking`, `current`, `waiting`, `downloading`, 
 
 ## 8. Open questions
 
-- `release.yml` is not in the repository yet, and `plugins.updater.pubkey` is empty until the
-  maintainer generates the key. Until then every build reports `unsupported`.
+- `plugins.updater.pubkey` is empty until the maintainer generates the key. Until then every
+  build reports `unsupported` and the release workflow stops at its first check.
+- The steps of `release.yml` were rehearsed locally with a throwaway key. It has not run on
+  GitHub yet.
 
 To repeat the app checks, build two versions with another `productName`, `mainBinaryName` and
 `identifier`, a throwaway key and a local endpoint with `dangerousInsecureTransportProtocol`, all
