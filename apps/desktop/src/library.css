@@ -320,3 +320,43 @@ nav {
 nav button {
   padding-block: clamp(6px, 1vh, 12px);
 }
+
+.lists .actions,
+.list-save .actions,
+.list-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.list-save summary,
+.lists summary {
+  cursor: pointer;
+  color: #eee;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.list-save label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px;
+  overflow-wrap: anywhere;
+}
+.list-save input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.lists button[aria-pressed='true'] {
+  background: var(--action);
+}
+.list-row button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+.lists button,
+.lists h3 {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

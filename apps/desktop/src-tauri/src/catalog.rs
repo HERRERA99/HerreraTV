@@ -62,6 +62,16 @@ pub(super) async fn select_profile(state: State<'_, Library>, profile: i32) -> R
     Ok(())
 }
 
+#[tauri::command]
+pub(super) async fn list_titles(
+    state: State<'_, Library>,
+    items: serde_json::Value,
+    safe: bool,
+) -> Result<Vec<Entry>> {
+    let db = state.store().await?;
+    background(move || db.list_titles(&items.to_string(), safe)).await
+}
+
 async fn background<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {

@@ -25,6 +25,7 @@ import {
   type Account,
   type Entry,
 } from './api';
+import { SaveList } from './CustomLists';
 import { Episodes } from './Episodes';
 import { badges, runtime } from './facts';
 import { Flag } from './Flags';
@@ -334,6 +335,7 @@ export function TitlePage({
               {remaining(next)}
             </div>
           )}
+          <SaveList key={item.id} item={item} />
           <div className="actions">
             {next && (
               <button

@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Trophy,
+  ListPlus,
   Bookmark,
   CalendarDays,
   Clapperboard,
@@ -24,6 +25,7 @@ import {
   type Listing,
 } from './api';
 import { Sports } from './Sports';
+import { CustomLists } from './CustomLists';
 import { Browse, type Seed } from './Browse';
 import { useRemoteLink } from './remote';
 import { TitlePage } from './TitlePage';
@@ -35,13 +37,14 @@ import { Presence } from './Presence';
 import { SourcePicker } from './Streams';
 
 const sections = {
+  lists: 'Mis listas',
   sports: 'Deportes',
   home: 'Inicio',
   guide: 'Guía',
   ...types,
   settings: 'Ajustes',
 };
-type View = 'sports' | Filter | 'home' | 'guide' | 'settings';
+type View = 'lists' | 'sports' | Filter | 'home' | 'guide' | 'settings';
 const nav: [View, typeof Tv][] = [
   ['home', House],
   ['live', Tv],
@@ -49,6 +52,7 @@ const nav: [View, typeof Tv][] = [
   ['movie', Film],
   ['series', Clapperboard],
   ['sports', Trophy],
+  ['lists', ListPlus],
   ['favorites', Bookmark],
   ['recent', History],
   ['', Search],
@@ -241,6 +245,8 @@ export function Library({ profile, account, settings, offer, generation, notice,
               revision={revision + generation}
               play={(e, items) => void start(e, items)}
             />
+          ) : view === 'lists' ? (
+            !detail && <CustomLists open={visit} revision={revision + generation} />
           ) : view === 'settings' ? (
             <section className="page">{settings}</section>
           ) : (

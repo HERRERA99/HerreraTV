@@ -561,6 +561,15 @@ impl Store {
         Ok(store)
     }
 
+    pub(crate) fn list_titles(&self, items: &str, safe: bool) -> Result<Vec<Entry>> {
+        let db = self.catalog(0)?;
+        db.prepare(&format!("SELECT {COLUMNS} {JOIN}
+            JOIN json_each(?1) j ON m.kind=json_extract(j.value,'$.kind') AND m.id=json_extract(j.value,'$.id')
+            WHERE m.kind IN ('movie','series') AND (?2=0 OR m.adult=0) ORDER BY j.key"))
+          .map_err(database)?.query_map(params![items,safe],entry).map_err(database)?
+          .collect::<rusqlite::Result<_>>().map_err(database)
+    }
+
     pub(crate) fn accounts(&self) -> Result<Vec<Account>> {
         self.connect()?
             .prepare(&format!("{ACCOUNTS} WHERE id>0 ORDER BY id"))
