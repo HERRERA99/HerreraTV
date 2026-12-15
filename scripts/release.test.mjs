@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
-import { bump, checkSignature, compare, manifest, section, version } from './release.mjs';
+import { readFileSync } from 'node:fs';
+import { bump, checkSignature, compare, manifest, runtimes, section, version } from './release.mjs';
 
 const cargo =
   '[workspace]\nresolver = "3"\n\n[workspace.package]\nversion = "0.2.0"\nrust-version = "1.99"\n';
@@ -66,4 +67,12 @@ test('the manifest points to the files of its own release', () => {
     signature: 'abc',
     url: 'https://github.com/HERRERA99/HerreraTV/releases/download/v0.3.0/HerreraTV_0.3.0_x64-setup.exe',
   });
+});
+
+test('the installer runtimes are pinned', () => {
+  const script = readFileSync(new URL('prepare-player.ps1', import.meta.url), 'utf8');
+  const found = runtimes(script.replaceAll('\r\n', '\n'));
+  assert.match(found.mpvCommit, /^[0-9a-f]+$/);
+  assert.match(found.ffmpeg, /^\d+\.\d+/);
+  assert.throws(() => runtimes(script.replace(/\$ffmpegHash = .*/, '')), /FFmpeg/);
 });

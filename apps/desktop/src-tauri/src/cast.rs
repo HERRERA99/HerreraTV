@@ -276,13 +276,45 @@ fn loopback(list: &str) -> Option<String> {
         })
 }
 
-/// FFmpeg in the folders of `PATH`.
-pub(super) fn ffmpeg() -> Option<PathBuf> {
-    std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|dir| dir.join("ffmpeg.exe"))
-            .find(|path| path.is_file())
-    })
+/// Where FFmpeg was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Origin {
+    /// Installed with HerreraTV, the build it was tested with.
+    Bundled,
+    /// Found in the folders of `PATH`.
+    Path,
+}
+
+/// The copy installed with HerreraTV, by `scripts/prepare-player.ps1` during development.
+fn bundled() -> Option<PathBuf> {
+    #[cfg(debug_assertions)]
+    let path = Some(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../vendor/ffmpeg/bin/ffmpeg.exe"),
+    );
+    #[cfg(not(debug_assertions))]
+    let path = std::env::current_exe()
+        .ok()
+        .map(|exe| exe.with_file_name("ffmpeg").join("ffmpeg.exe"));
+    path
+}
+
+fn on_path(paths: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(paths)
+        .map(|dir| dir.join("ffmpeg.exe"))
+        .find(|path| path.is_file())
+}
+
+/// FFmpeg installed with HerreraTV, or else one the user installed in `PATH`.
+pub(super) fn ffmpeg() -> Option<(PathBuf, Origin)> {
+    find(bundled(), std::env::var_os("PATH").as_deref())
+}
+
+fn find(bundled: Option<PathBuf>, paths: Option<&std::ffi::OsStr>) -> Option<(PathBuf, Origin)> {
+    bundled
+        .filter(|path| path.is_file())
+        .map(|path| (path, Origin::Bundled))
+        .or_else(|| paths.and_then(on_path).map(|path| (path, Origin::Path)))
 }
 
 fn command(program: &Path, args: &[String]) -> Command {
@@ -391,7 +423,8 @@ pub(super) struct Status {
     /// Name the TV shows.
     name: String,
     quality: Quality,
-    ffmpeg: bool,
+    /// Where FFmpeg was found, or nothing when it is missing.
+    ffmpeg: Option<Origin>,
     pipeline: Option<Pipeline>,
     probing: bool,
     sound: Option<String>,
@@ -475,7 +508,7 @@ impl Cast {
         // Learn what the computer can do before the TV asks, so the picture starts sooner.
         let cast = self.clone();
         tauri::async_runtime::spawn(async move {
-            if let Some(program) = ffmpeg() {
+            if let Some((program, _)) = ffmpeg() {
                 cast.sound(&program).await;
                 cast.pipeline(&program).await;
             }
@@ -500,7 +533,7 @@ impl Cast {
             networks,
             name: self.name.clone(),
             quality: inner.quality,
-            ffmpeg: ffmpeg().is_some(),
+            ffmpeg: ffmpeg().map(|(_, origin)| origin),
             pipeline: inner.pipeline,
             probing: inner.probing,
             sound: inner.sound.clone().flatten(),
@@ -541,7 +574,12 @@ impl Cast {
 
     /// Start capturing for a TV.
     async fn open(&self) -> Result<Feed> {
-        let program = ffmpeg().ok_or("ffmpeg")?;
+        let Some((program, _)) = ffmpeg() else {
+            // The TV asked: say why nothing came.
+            self.lock().failed = true;
+            (self.notify)();
+            return Err("ffmpeg");
+        };
         let sound = self.sound(&program).await;
         let pipeline = self.pipeline(&program).await;
         let (quality, stop) = {
@@ -915,6 +953,31 @@ mod tests {
             Some("Mezcla estéreo (Realtek(R) Audio)")
         );
         assert_eq!(loopback("[dshow @ 1] \"Micrófono\" (audio)\n"), None);
+    }
+
+    #[test]
+    fn prefers_the_ffmpeg_installed_with_the_app() {
+        let folder = tempfile::tempdir().unwrap();
+        let installed = folder.path().join("ffmpeg").join("ffmpeg.exe");
+        let elsewhere = folder.path().join("tools");
+        std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(elsewhere.join("ffmpeg.exe"), "").unwrap();
+        let paths = std::env::join_paths([folder.path(), &elsewhere]).unwrap();
+
+        // Not installed yet: the one in PATH.
+        assert_eq!(
+            find(Some(installed.clone()), Some(&paths)),
+            Some((elsewhere.join("ffmpeg.exe"), Origin::Path))
+        );
+        std::fs::write(&installed, "").unwrap();
+        assert_eq!(
+            find(Some(installed.clone()), Some(&paths)),
+            Some((installed.clone(), Origin::Bundled))
+        );
+        std::fs::remove_file(&installed).unwrap();
+        assert_eq!(find(Some(installed), Some(folder.path().as_os_str())), None);
+        assert_eq!(find(None, None), None);
     }
 
     #[tokio::test]

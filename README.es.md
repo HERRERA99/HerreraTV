@@ -27,7 +27,7 @@ cerrar. Se conservan la biblioteca y los ajustes. En **Ajustes → Actualizacion
 estado o desactivarlo. Si tienes una copia anterior a la primera versión publicada, instala esta
 a mano una vez. [Cómo se verifican las actualizaciones](docs/adr/0009-updates.md).
 
-El instalador generado con `pnpm build` también incluye libmpv. Si vas a ejecutar el proyecto desde el código fuente, prepara el reproductor con `./scripts/prepare-player.ps1`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
+El instalador generado con `pnpm build` también incluye libmpv y FFmpeg (para enviar la pantalla a la TV). Si vas a ejecutar el proyecto desde el código fuente, descarga ambos con `./scripts/prepare-player.ps1`; sin ellos, HerreraTV busca FFmpeg en el `PATH`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
 
 ## Primer uso
 

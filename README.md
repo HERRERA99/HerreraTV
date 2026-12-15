@@ -27,7 +27,7 @@ Your library and settings are kept. **Ajustes → Actualizaciones** shows the st
 off. Versions built before the first published release need one manual install.
 [How updates are verified](docs/adr/0009-updates.md).
 
-The installer made by `pnpm build` also includes libmpv. For development, fetch the player with `./scripts/prepare-player.ps1`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
+The installer made by `pnpm build` also includes libmpv and FFmpeg (to send the screen to a TV). For development, fetch both with `./scripts/prepare-player.ps1`; without it HerreraTV looks for FFmpeg in `PATH`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 
 ## Stremio add-ons
 

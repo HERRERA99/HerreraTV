@@ -262,7 +262,8 @@ const messages: Record<string, string> = {
   no_network: 'Este equipo no está conectado a una red local.',
   remote: 'No se ha podido abrir el puerto del mando en esa red.',
   cast: 'No se ha podido anunciar HerreraTV a la TV en esa red. Prueba otra red o reinicia la aplicación.',
-  ffmpeg: 'No se encuentra FFmpeg, que hace falta para enviar la pantalla a la TV.',
+  ffmpeg:
+    'No se encuentra FFmpeg, que hace falta para enviar la pantalla a la TV. Reinstala HerreraTV.',
 };
 export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)

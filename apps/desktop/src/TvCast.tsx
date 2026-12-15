@@ -15,7 +15,8 @@ export interface CastStatus {
   /** Name the TV shows. */
   name: string;
   quality: CastQuality;
-  ffmpeg: boolean;
+  /** Where FFmpeg was found: installed with HerreraTV, in PATH, or nowhere. */
+  ffmpeg: 'bundled' | 'path' | null;
   pipeline: 'gpu' | 'gpu-copy' | 'cpu' | null;
   probing: boolean;
   sound: string | null;
@@ -102,8 +103,10 @@ export function TvCast() {
         {error && <p role="alert">{error}</p>}
         {!status.ffmpeg && (
           <p role="alert">
-            Falta FFmpeg, que hace falta para enviar la pantalla. Reinstala HerreraTV o instala
-            FFmpeg y añádelo al PATH de Windows.
+            No se encuentra FFmpeg, que convierte la pantalla en vídeo para la TV. Viene incluido
+            con HerreraTV: reinstala la aplicación desde la página de versiones. Si la ejecutas
+            desde el código, ejecuta <code>scripts/prepare-player.ps1</code> o instala FFmpeg y
+            añádelo al PATH de Windows.
           </p>
         )}
         {on && (
@@ -137,6 +140,7 @@ export function TvCast() {
                     : status.pipeline
                       ? pipelines[status.pipeline]
                       : ''}{' '}
+                  {status.ffmpeg === 'path' && 'Usa el FFmpeg instalado en Windows.'}{' '}
                   {status.sound
                     ? 'Sonido: ' + status.sound + '.'
                     : 'Sin sonido del PC: activa «Mezcla estéreo» en el Panel de sonido de Windows para oírlo en la TV.'}

@@ -100,11 +100,18 @@ export function manifest(name, signature, release, date) {
   };
 }
 
+/** The libmpv and FFmpeg builds that `prepare-player.ps1` puts in the installer. */
+export function runtimes(script) {
+  const mpv = /https:\S+\/download\/(\d+)\/mpv-dev-\S+-git-([0-9a-f]+)\.7z/.exec(script);
+  if (!mpv) throw new Error('prepare-player.ps1 does not name an mpv build');
+  const ffmpeg = /^\$ffmpegVersion = '([0-9.]+)'$/m.exec(script);
+  const hash = /^\$ffmpegHash = '([0-9a-f]{64})'$/m.exec(script);
+  if (!ffmpeg || !hash) throw new Error('prepare-player.ps1 does not pin an FFmpeg build');
+  return { mpvBuild: mpv[1], mpvCommit: mpv[2], ffmpeg: ffmpeg[1] };
+}
+
 function notes(release) {
-  const build = /https:\S+\/download\/(\d+)\/mpv-dev-\S+-git-([0-9a-f]+)\.7z/.exec(
-    read(path.player),
-  );
-  if (!build) throw new Error('prepare-player.ps1 does not name an mpv build');
+  const { mpvBuild, mpvCommit, ffmpeg } = runtimes(read(path.player));
   return `${section(read(path.changelog), release)}
 
 ---
@@ -113,8 +120,10 @@ For Windows 11 x64. The installer has no Windows certificate, so SmartScreen may
 time. Installed copies update themselves.
 
 HerreraTV is free software under GPL-3.0-or-later. The installer includes libmpv from mpv commit
-[${build[2]}](https://github.com/mpv-player/mpv/tree/${build[2]}), built by
-[mpv-winbuild-cmake ${build[1]}](https://github.com/shinchiro/mpv-winbuild-cmake/tree/${build[1]}).
+[${mpvCommit}](https://github.com/mpv-player/mpv/tree/${mpvCommit}), built by
+[mpv-winbuild-cmake ${mpvBuild}](https://github.com/shinchiro/mpv-winbuild-cmake/tree/${mpvBuild}),
+and [FFmpeg ${ffmpeg}](https://ffmpeg.org/releases/) (GPL), essentials build by
+[gyan.dev](https://www.gyan.dev/ffmpeg/builds/).
 `;
 }
 

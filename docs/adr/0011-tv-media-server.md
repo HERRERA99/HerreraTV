@@ -29,6 +29,10 @@ UPnP MediaServer and the TV pulls the picture.
   and encoded with NVENC; GDI capture and x264. If a stream ends before sending anything, the next
   one tries again. The sound comes from a loopback device such as «Mezcla estéreo»; without one
   the TV gets silence, because some players refuse a video without audio.
+- **FFmpeg.** The installer includes FFmpeg 9.1, the essentials build of gyan.dev, which has
+  `ddagrab`, CUDA, NVENC, x264, GDI and DirectShow. `scripts/prepare-player.ps1` downloads it
+  during the build, checks its SHA-256 and extracts `ffmpeg.exe` and its licence to
+  `vendor/ffmpeg`, which is never committed. The app uses that copy and falls back to `PATH`.
 - **Quality.** 1080p at 8 Mbit/s, 720p at 4.5 Mbit/s or 540p at 2.5 Mbit/s, chosen in Settings.
 - **Origin.** Requests must name this address as host, as with the phone remote.
 
