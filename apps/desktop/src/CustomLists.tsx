@@ -76,6 +76,36 @@ function Name({ initial = '', submit }: { initial?: string; submit: (value: stri
     </form>
   );
 }
+function DeleteList({ name, remove }: { name: string; remove: () => void }) {
+  const [asking, ask] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return asking ? (
+    <div className="confirm" role="alertdialog" aria-label={'Eliminar ' + name}>
+      <span>¿Eliminar «{name}»? Se conservarán tus favoritos y el progreso.</span>
+      <button
+        autoFocus
+        onClick={() => {
+          ask(false);
+          requestAnimationFrame(() => trigger.current?.focus());
+        }}
+      >
+        Cancelar
+      </button>
+      <button className="primary" onClick={remove}>
+        Confirmar eliminación
+      </button>
+    </div>
+  ) : (
+    <button
+      ref={trigger}
+      onClick={() => {
+        ask(true);
+      }}
+    >
+      Eliminar lista
+    </button>
+  );
+}
 export function SaveList({ item, children }: { item: Entry; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { lists, save, error } = useLists();
@@ -210,16 +240,12 @@ export function CustomLists({
               >
                 Mover lista antes
               </button>
-              <details>
-                <summary>Eliminar lista</summary>
-                <button
-                  onClick={() => {
-                    save(lists.filter((l) => l !== current));
-                  }}
-                >
-                  Confirmar eliminación
-                </button>
-              </details>
+              <DeleteList
+                name={current.name}
+                remove={() => {
+                  save(lists.filter((l) => l !== current));
+                }}
+              />
             </div>
             {problem && <p role="alert">{problem}</p>}
             {!current.items.length && (

@@ -29,7 +29,7 @@ function Choice({
   options: Option[];
   choose: (value: string) => void;
 }) {
-  if (!options.length) return null;
+  if (!value && !options.length) return null;
   return (
     <select
       aria-label={label}
@@ -40,6 +40,7 @@ function Choice({
       }}
     >
       <option value="">{label}</option>
+      {value && !options.some(([key]) => key === value) && <option value={value}>{value}</option>}
       {options.map(([key, name, count]) => (
         <option key={key} value={key}>
           {name}

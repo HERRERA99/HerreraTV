@@ -61,7 +61,7 @@
   /* As wide as the chosen value instead of the longest one. */
   field-sizing: content;
   padding: 8px 12px;
-  border-radius: 20px;
+  border-radius: 4px;
   font-size: 14px;
   font-weight: 550;
   background: #ffffff12;
@@ -69,7 +69,7 @@
   cursor: pointer;
 }
 .refine option {
-  background: #1b1b1e;
+  background: var(--surface);
 }
 .refine select:hover,
 .parts button:hover {
@@ -77,8 +77,8 @@
 }
 .refine select.active,
 .parts button[aria-pressed='true'] {
-  background: #3a1219;
-  border-color: #f3122499;
+  background: var(--surface);
+  box-shadow: inset 0 -3px var(--accent);
 }
 .refine .clear {
   gap: 6px;
@@ -117,7 +117,7 @@
   justify-content: center;
   align-items: flex-start;
   min-height: clamp(310px, 46vh, 760px);
-  background: radial-gradient(ellipse at 87% 45%, #701220, transparent 68%), var(--canvas);
+  background: var(--canvas);
 }
 .browse-tools + .explore .billboard {
   min-height: clamp(265px, 39vh, 670px);
@@ -156,8 +156,8 @@
 .billboard:after {
   content: '';
   background:
-    linear-gradient(to top, #090909, transparent 23%),
-    linear-gradient(90deg, #090909 10%, #090909dc 34%, #09090950 64%, transparent 84%);
+    linear-gradient(to top, #232323, transparent 23%),
+    linear-gradient(90deg, #232323 10%, #232323dc 34%, #23232350 64%, transparent 84%);
 }
 .billboard h2,
 .billboard p,
@@ -291,7 +291,7 @@
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scroll-padding-inline: 6px;
-  scrollbar-width: none;
+  scrollbar-width: thin;
   scroll-behavior: smooth;
   overscroll-behavior-x: contain;
   margin: 0 -6px;
@@ -311,45 +311,6 @@
 }
 .tile .poster > b {
   -webkit-line-clamp: 3;
-}
-.poster[data-cover] {
-  --ink: #330a15;
-  --light: #eb6140;
-  isolation: isolate;
-  background:
-    linear-gradient(168deg, transparent 58%, #070709b8 58.2%, #070709 100%),
-    linear-gradient(203deg, transparent 48%, var(--ink) 48.3%, #090909),
-    radial-gradient(circle at 54% 37%, #fff5cf 0%, var(--light) 17%, transparent 17.5%),
-    radial-gradient(ellipse at 42% 55%, var(--light), var(--ink) 68%, #101013);
-}
-.poster[data-cover='1'] {
-  --ink: #071e32;
-  --light: #48abd6;
-}
-.poster[data-cover='2'] {
-  --ink: #201337;
-  --light: #ca7fab;
-}
-.poster[data-cover='3'] {
-  --ink: #422310;
-  --light: #ecad48;
-}
-.poster[data-cover='4'] {
-  --ink: #082327;
-  --light: #47b495;
-}
-.poster[data-cover='5'] {
-  --ink: #1d1938;
-  --light: #7a8fee;
-}
-.poster:is([data-cover='1'], [data-cover='3'], [data-cover='5']):before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(58deg, transparent 30%, #0007 30.5%, transparent 52%),
-    linear-gradient(123deg, transparent 35%, #fff2 35.4%, transparent 55%);
 }
 .poster[data-cover] > svg:first-child {
   position: absolute;
@@ -429,8 +390,8 @@
   position: absolute;
   left: 12px;
   bottom: 67px;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #000a;
   border: 1px solid #fffc;
@@ -444,24 +405,22 @@
   z-index: 1;
   top: 18px;
   right: 8px;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 50%;
-  background: #000c;
-  opacity: 0;
+  background: #0009;
 }
 .strip .quick-remove {
   top: 8px;
 }
-.tile:is(:hover, :focus-within) .quick-remove {
-  opacity: 1;
-}
+
 .quick-remove:hover {
   background: var(--action);
 }
-.tile:has(.quick-remove):is(:hover, :focus-within) .marked {
-  opacity: 0;
+.tile:has(.quick-remove) .marked {
+  top: 56px;
+  right: 18px;
 }
 .watching .marks {
   left: auto;

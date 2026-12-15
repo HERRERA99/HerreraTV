@@ -61,10 +61,6 @@ function Cover({ item, wide, progress }: { item: Entry; wide: boolean; progress?
       : item.kind === 'series' || item.kind === 'episode'
         ? Clapperboard
         : Film;
-  const theme = Array.from(item.seriesId ?? item.id).reduce(
-    (sum, c) => (sum * 31 + c.charCodeAt(0)) % 6,
-    0,
-  );
   const src =
     !concealed(item) &&
     [wide ? item.metadata?.backdrop : null, item.logo, item.metadata?.backdrop].find(
@@ -73,7 +69,7 @@ function Cover({ item, wide, progress }: { item: Entry; wide: boolean; progress?
   return (
     <div
       className={'poster ' + item.kind}
-      data-cover={src || item.kind === 'live' ? undefined : theme}
+      data-cover={src || item.kind === 'live' ? undefined : true}
     >
       {src ? (
         <img

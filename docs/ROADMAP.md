@@ -32,7 +32,7 @@ desktop IPC and acceptance tests. Update the tracker only when the feature is co
 | Sources and catalog | [Multiple active sources](PLANNED-FEATURES.md#multiple-active-sources) → [Name cleanup](PLANNED-FEATURES.md#name-cleanup) → [Stremio add-ons](PLANNED-FEATURES.md#stremio-add-ons) |
 | Live TV | [Full programme guide](PLANNED-FEATURES.md#full-programme-guide) → [Timeshift](PLANNED-FEATURES.md#timeshift) → [Sports centre](PLANNED-FEATURES.md#sports-centre) |
 | Personal library | [Profiles](PLANNED-FEATURES.md#profiles-and-personal-experience) → [Hide spoilers](PLANNED-FEATURES.md#hide-spoilers) → [Custom lists](PLANNED-FEATURES.md#custom-lists) |
-| Discovery | [Integrated trailers](PLANNED-FEATURES.md#integrated-trailers) → [Release calendar](PLANNED-FEATURES.md#release-calendar) → [Sagas and collections](PLANNED-FEATURES.md#sagas-and-collections) |
+| Discovery | [Integrated trailers](PLANNED-FEATURES.md#integrated-trailers) → [Release calendar](PLANNED-FEATURES.md#release-calendar) |
 | Visual polish | [Animated startup](PLANNED-FEATURES.md#animated-startup) → [Microanimations](PLANNED-FEATURES.md#microanimations) |
 | Control from the sofa | [Phone remote](PLANNED-FEATURES.md#phone-remote) |
 

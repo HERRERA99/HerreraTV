@@ -65,7 +65,6 @@ The [planned features](PLANNED-FEATURES.md) describe the scope of each one.
 - [ ] [Custom lists](PLANNED-FEATURES.md#custom-lists)
 - [x] LIB-22 · [Integrated trailers](features/LIB-22-trailers.md)
 - [ ] [Release calendar](PLANNED-FEATURES.md#release-calendar)
-- [ ] [Sagas and collections](PLANNED-FEATURES.md#sagas-and-collections)
 - [x] SYS-13 · [Animated startup](features/SYS-13-startup.md)
 - [x] SYS-12 · [Microanimations](features/SYS-12-microanimations.md)
 - [ ] PLY-13 · [Phone remote](features/PLY-13-phone-remote.md) · Implemented and checked with an emulated phone. Physical phone check pending.

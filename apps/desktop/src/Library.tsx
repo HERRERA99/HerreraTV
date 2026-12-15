@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { shouldGoBack } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Trophy,
@@ -116,8 +117,7 @@ export function Library({ profile, account, settings, offer, generation, notice,
   useEffect(() => {
     if (!detail || playing) return;
     const key = (event: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return;
-      if (event.key === 'Escape' || (event.altKey && event.key === 'ArrowLeft')) {
+      if (shouldGoBack(event)) {
         event.preventDefault();
         back();
       }
