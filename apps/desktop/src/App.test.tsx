@@ -319,6 +319,42 @@ it('windows a large live directory and opens the last channel from the keyboard'
   });
 });
 
+it('searches like a section, with a row per kind and filters for one kind', async () => {
+  localStorage.removeItem('recent-searches');
+  const film = entry({ title: 'Abismo' });
+  const show = entry({ id: '5', kind: 'series', title: 'Abismo azul' });
+  serve((command, args) => {
+    if (command !== 'browse') return undefined;
+    const { kind, query } = listing(args);
+    if (!query) return { items: [], total: 0, categories: [] };
+    if (kind === 'movie') return { items: [film], total: 1, categories: ['Drama'] };
+    if (kind === 'series') return { items: [show], total: 1, categories: [] };
+    return { items: [], total: 0, categories: [] };
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Buscar' }));
+  const box = await screen.findByLabelText('Buscar títulos');
+  expect(box).toHaveFocus();
+  expect(screen.getByText(/Escribe para buscar/)).toBeVisible();
+  fireEvent.change(box, { target: { value: 'Abis' } });
+  const movies = await screen.findByRole('region', { name: 'Películas · 1' });
+  expect(screen.getByRole('region', { name: 'Series · 1' })).toBeVisible();
+  expect(screen.queryByRole('region', { name: /Canales/ })).toBeNull();
+  fireEvent.keyDown(box, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(movies.querySelector('.card'));
+
+  fireEvent.click(within(movies).getByRole('button', { name: 'Ver todo · Películas · 1' }));
+  expect(await screen.findByRole('heading', { name: 'Películas' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Películas', pressed: true })).toBeVisible();
+  await screen.findByText('1 resultado');
+  expect(called('browse').at(-1)).toMatchObject({ listing: { kind: 'movie', query: 'Abis' } });
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(await screen.findByRole('heading', { name: 'Buscar' })).toBeVisible();
+
+  fireEvent.click(await screen.findByRole('button', { name: /Abismo azul/ }));
+  expect(localStorage.getItem('recent-searches')).toBe('["Abis"]');
+});
+
 it('opens a full movie page on demand and returns to the filtered catalogue', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Películas' }));
