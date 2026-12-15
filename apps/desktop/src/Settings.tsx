@@ -134,6 +134,14 @@ function Preferences({ account, changed }: { account: Account; changed: () => vo
           {languages}
         </Pick>
         <Toggle
+          label="Ocultar spoilers"
+          detail="Oculta imágenes, títulos y resúmenes de episodios pendientes y resultados deportivos."
+          value={choice.spoilers}
+          change={(spoilers) => {
+            prefer({ spoilers });
+          }}
+        />
+        <Toggle
           label="Cambiar de fuente automáticamente"
           detail="Si un canal se corta o está a punto de pararse, sigue con otra de sus fuentes."
           value={choice.auto}

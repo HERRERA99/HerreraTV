@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { Check, Play } from 'lucide-react';
-import { finished, resumeAt, type Entry, type Metadata } from './api';
+import { useState } from 'react';
+import { concealed, visibleName, finished, resumeAt, type Entry, type Metadata } from './api';
 import { badges, date, runtime } from './facts';
 import { Flags } from './Flags';
 import { decimal, remaining } from './labels';
@@ -21,6 +22,7 @@ interface Props {
 const seasonName = (n: number) => (n === 0 ? 'Especiales' : 'Temporada ' + String(n));
 
 export function Episodes({ episodes, season, metadata, busy, select, play, mark }: Props) {
+  const [shown, reveal] = useState<string[]>([]);
   const seasons = Array.from(new Set(episodes.map((e) => e.season ?? 1)));
   const list = episodes.filter((e) => (e.season ?? 1) === season);
   const about = (key: string) => metadata[['season', season ?? 0, key].join('.')];
@@ -72,11 +74,12 @@ export function Episodes({ episodes, season, metadata, busy, select, play, mark 
       {!!list.length && (
         <div className="season">
           <small>{details.join(' · ')}</small>
-          {about('plot') && <p>{about('plot')}</p>}
+          {!list.some(concealed) && about('plot') && <p>{about('plot')}</p>}
         </div>
       )}
       {!episodes.length && <p>{busy ? 'Cargando episodios…' : 'No hay episodios disponibles.'}</p>}
       {list.map((e) => {
+        const hidden = concealed(e) && !shown.includes(e.id);
         const done = finished(e);
         const facts = [runtime(e), date(e.metadata?.released), ...badges(e)].filter(Boolean);
         if (e.rating) facts.unshift('★ ' + decimal(e.rating));
@@ -90,7 +93,7 @@ export function Episodes({ episodes, season, metadata, busy, select, play, mark 
             >
               <b>{e.episode ?? '·'}</b>
               <div className="still">
-                {e.logo && (
+                {!hidden && e.logo && (
                   <img
                     key={e.logo}
                     loading="lazy"
@@ -110,19 +113,30 @@ export function Episodes({ episodes, season, metadata, busy, select, play, mark 
                 )}
               </div>
               <div>
-                <strong>{e.title}</strong>
+                <strong>{hidden ? visibleName(e) : e.title}</strong>
                 <small>
                   {facts.join(' · ')}
                   <Flags codes={codes(e.metadata?.audios)} limit={5} />
                 </small>
-                {e.description && <span>{e.description}</span>}
+                {!hidden && e.description && <span>{e.description}</span>}
                 {resumeAt(e) > 0 && <small className="left">{remaining(e)}</small>}
               </div>
             </button>
+            {concealed(e) && (
+              <button
+                onClick={() => {
+                  reveal(hidden ? [...shown, e.id] : shown.filter((id) => id !== e.id));
+                }}
+              >
+                {hidden ? 'Mostrar detalles' : 'Ocultar detalles'}
+              </button>
+            )}
             <button
               className="mark"
               aria-pressed={done}
-              aria-label={(done ? 'Marcar como no visto: ' : 'Marcar como visto: ') + e.title}
+              aria-label={
+                (done ? 'Marcar como no visto: ' : 'Marcar como visto: ') + visibleName(e)
+              }
               title={done ? 'Visto. Pulsa para quitar la marca' : 'Marcar como visto'}
               onClick={() => {
                 mark(!done, e);
