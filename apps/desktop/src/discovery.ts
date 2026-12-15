@@ -126,7 +126,7 @@ export async function discover(id: number, scope: Scope): Promise<Discovery> {
     };
   });
   rows.push(...shelves.filter((s) => !personal.includes(s)));
-  add('favorites', 'Mi lista', saved);
+  add('favorites', 'Favoritos', saved);
   if (!own.length) add('live', 'En directo', channels);
 
   // Alternate films and shows on Home, even when a provider has hundreds of groups.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import { shouldGoBack } from './navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, LayoutGrid, Search, X } from 'lucide-react';
 import {
@@ -211,7 +212,7 @@ export function Browse({
   useEffect(() => {
     if (!scope || !grid || !active) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || (e.altKey && e.key === 'ArrowLeft')) {
+      if (shouldGoBack(e)) {
         e.preventDefault();
         reset();
       }

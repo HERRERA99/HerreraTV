@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CalendarClock, ChevronDown, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { addonCapabilities, api, message, sources, type Account, type Subscription } from './api';
 import { Eraser } from './Eraser';
 import { updateGuide } from './guide';
@@ -190,6 +190,7 @@ export function Settings({
   const filtered = accounts.filter((a) =>
     (a.name + ' ' + sources[a.kind]).toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const [expanded, setExpanded] = useState<number[]>([]);
   const [deleting, confirm] = useState<number | null>(null);
   // Focus follows the question and its answer.
   const [kept, keep] = useState<number | null>(null);
@@ -271,92 +272,103 @@ export function Settings({
             />{' '}
             {a.active ? 'Activa' : 'Inactiva'}
           </label>
-          <details>
-            <summary>Gestionar</summary>
-            <div className="source-info">
-              <small>
-                {sources[a.kind]} · Actualizada el {date(a.updated)}
-              </small>
-              {a.kind === 'stremio' && <p>{addonCapabilities(a.resources ?? [])}</p>}
-              {(a.kind !== 'stremio' || a.movie > 0 || a.series > 0) && (
+          <button
+            className="manage-source"
+            aria-expanded={expanded.includes(a.id)}
+            aria-controls={'source-' + String(a.id)}
+            aria-label={'Gestionar ' + a.name}
+            onClick={() => {
+              setExpanded((ids) =>
+                ids.includes(a.id) ? ids.filter((id) => id !== a.id) : [...ids, a.id],
+              );
+              if (deleting === a.id) confirm(null);
+            }}
+          >
+            Gestionar <ChevronDown size={16} aria-hidden />
+          </button>
+          <div
+            id={'source-' + String(a.id)}
+            hidden={!expanded.includes(a.id)}
+            className="source-info"
+          >
+            <small>
+              {sources[a.kind]} · Actualizada el {date(a.updated)}
+            </small>
+            {a.kind === 'stremio' && <p>{addonCapabilities(a.resources ?? [])}</p>}
+            {(a.kind !== 'stremio' || a.movie > 0 || a.series > 0) && (
+              <p>
+                {a.live.toLocaleString('es-ES')} canales · {a.movie.toLocaleString('es-ES')}{' '}
+                películas · {a.series.toLocaleString('es-ES')} series
+              </p>
+            )}
+            {a.active && a.kind === 'xtream' && <Plan account={a} />}
+            {a.active && a.live > 0 && (
+              <p className="plan" role="status">
+                <CalendarClock size={16} aria-hidden />
+                {guide.id === a.id && guide.busy
+                  ? 'Descargando la guía de TV…'
+                  : (guide.id === a.id && guide.text) ||
+                    (a.guided
+                      ? 'Guía de TV del ' + date(a.guided)
+                      : 'Sin guía de TV. Se busca al abrir la aplicación.')}
+              </p>
+            )}
+            {deleting === a.id ? (
+              <>
                 <p>
-                  {a.live.toLocaleString('es-ES')} canales · {a.movie.toLocaleString('es-ES')}{' '}
-                  películas · {a.series.toLocaleString('es-ES')} series
+                  Se eliminarán la cuenta y su catálogo. El progreso y los favoritos compartidos se
+                  conservarán.
                 </p>
-              )}
-              {a.active && a.kind === 'xtream' && <Plan account={a} />}
-              {a.active && a.live > 0 && (
-                <p className="plan" role="status">
-                  <CalendarClock size={16} aria-hidden />
-                  {guide.id === a.id && guide.busy
-                    ? 'Descargando la guía de TV…'
-                    : (guide.id === a.id && guide.text) ||
-                      (a.guided
-                        ? 'Guía de TV del ' + date(a.guided)
-                        : 'Sin guía de TV. Se busca al abrir la aplicación.')}
-                </p>
-              )}
-              {deleting === a.id ? (
-                <>
-                  <p>
-                    Se eliminarán la cuenta y su catálogo. El progreso y los favoritos compartidos
-                    se conservarán.
-                  </p>
-                  <div className="actions">
-                    <button
-                      autoFocus
-                      disabled={busy}
-                      onClick={() => {
-                        confirm(null);
-                        keep(a.id);
-                      }}
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => void manage(a, true)}
-                    >
-                      Confirmar eliminación
-                    </button>
-                  </div>
-                </>
-              ) : (
                 <div className="actions">
-                  <button disabled={busy} onClick={() => void manage(a)}>
-                    <RefreshCw size={17} />
-                    Actualizar
-                  </button>
-                  {a.active && a.live > 0 && (
-                    <button disabled={busy || guide.busy} onClick={() => void refreshGuide(a)}>
-                      <CalendarClock size={17} />
-                      Actualizar guía
-                    </button>
-                  )}
                   <button
+                    autoFocus
                     disabled={busy}
                     onClick={() => {
-                      onForm(a);
+                      confirm(null);
+                      keep(a.id);
                     }}
                   >
-                    <Pencil size={17} />
-                    Editar
+                    Cancelar
                   </button>
-                  <button
-                    autoFocus={kept === a.id}
-                    disabled={busy}
-                    onClick={() => {
-                      confirm(a.id);
-                    }}
-                  >
-                    <Trash2 size={17} />
-                    Eliminar
+                  <button className="primary" disabled={busy} onClick={() => void manage(a, true)}>
+                    Confirmar eliminación
                   </button>
                 </div>
-              )}
-            </div>
-          </details>
+              </>
+            ) : (
+              <div className="actions">
+                <button disabled={busy} onClick={() => void manage(a)}>
+                  <RefreshCw size={17} />
+                  Actualizar
+                </button>
+                {a.active && a.live > 0 && (
+                  <button disabled={busy || guide.busy} onClick={() => void refreshGuide(a)}>
+                    <CalendarClock size={17} />
+                    Actualizar guía
+                  </button>
+                )}
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    onForm(a);
+                  }}
+                >
+                  <Pencil size={17} />
+                  Editar
+                </button>
+                <button
+                  autoFocus={kept === a.id}
+                  disabled={busy}
+                  onClick={() => {
+                    confirm(a.id);
+                  }}
+                >
+                  <Trash2 size={17} />
+                  Eliminar
+                </button>
+              </div>
+            )}
+          </div>
         </section>
       ))}
       <Preferences account={current} changed={changed} />

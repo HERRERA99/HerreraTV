@@ -4,7 +4,7 @@
   height: 100dvh;
 }
 aside {
-  background: #0e0e10;
+  background: var(--canvas);
   display: flex;
   flex-direction: column;
   padding: 4vh 1.15vw 20px;
@@ -34,10 +34,10 @@ nav button:nth-child(6) {
 }
 nav button[aria-current] {
   color: white;
-  background: #2c1115;
+  background: var(--surface);
 }
 nav button[aria-current] svg {
-  color: #ff3340;
+  color: #fff;
 }
 .profile {
   margin-top: auto;
@@ -49,8 +49,8 @@ nav button[aria-current] svg {
   color: white;
 }
 .profile b {
-  background: #382126;
-  color: #ff7780;
+  background: var(--surface);
+  color: #fff;
   display: grid;
   place-items: center;
   width: 36px;
@@ -107,9 +107,9 @@ h3 {
   gap: 12px;
   text-align: center;
   aspect-ratio: 2/3;
-  background: radial-gradient(ellipse at 0% 10%, #4a242c, transparent 80%), #171719;
-  color: #feebee;
-  border-radius: 10px;
+  background: var(--surface);
+  color: #fff;
+  border-radius: 8px;
   overflow: hidden;
 }
 .poster > b {
@@ -122,7 +122,7 @@ h3 {
 .poster.live,
 .channels .poster {
   aspect-ratio: 1.62;
-  background: linear-gradient(150deg, #272729, #171719);
+  background: var(--surface);
   gap: 5px;
 }
 .poster.live > b {
@@ -212,7 +212,8 @@ h3 {
   padding-top: 6vh;
 }
 .page h2 {
-  font-size: clamp(28px, 3.2vw, 48px);
+  font-size: clamp(28px, 3.2vw, 56px);
+  line-height: 1.25;
   letter-spacing: -0.04em;
   margin: 8px 0 18px;
   overflow-wrap: anywhere;
@@ -247,9 +248,9 @@ h3 {
 }
 .card:focus-visible .poster,
 .card:hover .poster {
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   box-shadow:
-    0 10px 24px #000b,
+    0 0 5px #80808080,
     0 0 0 2px #fff;
 }
 .card .poster {
@@ -259,8 +260,8 @@ h3 {
 }
 .account {
   padding: 20px 26px;
-  background: #171719;
-  border-radius: 14px;
+  background: var(--surface);
+  border-radius: 8px;
   margin: 16px 0;
 }
 .account h3 {
@@ -306,12 +307,6 @@ nav button {
   flex-wrap: wrap;
   gap: 8px;
   margin: 14px 0;
-}
-.lists summary {
-  cursor: pointer;
-  color: #eee;
-  font-weight: 600;
-  padding: 10px 0;
 }
 .list-save label {
   display: flex;
@@ -404,4 +399,21 @@ nav button {
 .list-row button:first-child {
   text-align: left;
   gap: 16px;
+}
+
+.lists .list-tabs button:hover {
+  background: var(--surface);
+  color: white;
+}
+.lists .list-tabs {
+  gap: 4px;
+  padding-block: 4px 12px;
+}
+.list-row {
+  padding-block: 8px;
+  border-bottom: 1px solid #ffffff18;
+  margin: 0;
+}
+.list-row button:first-child:not(:hover) {
+  background: transparent;
 }

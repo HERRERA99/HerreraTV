@@ -40,7 +40,7 @@
    parent is shown again. */
 .shell > main > :not(.notice, .presence),
 .intro > :is(form, .choices) {
-  animation: enter 0.18s ease-out;
+  animation: enter 300ms ease-out;
 }
 .notice,
 .confirm {
@@ -66,8 +66,8 @@ nav button[aria-current]::before {
 /* Pressing and saving */
 button {
   transition:
-    background 0.16s,
-    color 0.16s,
+    background 200ms,
+    color 200ms,
     transform 0.12s ease-out;
 }
 button:active:not(:disabled, .card, .lightbox, .tool) {
@@ -158,6 +158,9 @@ dialog[open]::backdrop {
   .tool:is(:hover, :active):not(:disabled),
   .card:is(:hover, :focus-visible) .poster {
     transform: none;
+  }
+  .strip {
+    scroll-behavior: auto;
   }
   /* Progress stays visible without turning. */
   .spin,

@@ -106,6 +106,7 @@ until explicitly revealed, and that marking it watched updates those views.
 
 ## Custom lists
 
+Keep favorites and named lists together in a single library, with favorites as the first tab.
 Create, rename, reorder and delete named lists. Add or remove movies and series from
 their detail pages and open them from the library. Use unified title identities and
 keep each list within its profile.
@@ -132,15 +133,6 @@ Keep date-only releases as calendar dates and label timed events in local time.
 
 **Acceptance.** Verify an upcoming episode before and after it becomes available, and
 check calendar ordering around midnight with both date-only and timed entries.
-
-## Sagas and collections
-
-Group related films into collection pages when reliable collection metadata is
-available. Show their order when supplied and indicate which titles are playable
-through the active sources.
-
-**Acceptance.** A collection spanning two providers shows one card per film and stays
-in order when one source is disabled.
 
 ## Animated startup
 

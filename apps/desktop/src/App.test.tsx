@@ -717,6 +717,11 @@ it('enables a second source without leaving settings or replacing the first', as
   );
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: /Gestionar fuentes/ }));
+  const manage = await screen.findByRole('button', { name: 'Gestionar Segunda' });
+  fireEvent.click(manage);
+  expect(screen.getByRole('button', { name: 'Editar' })).toBeVisible();
+  fireEvent.click(manage);
+  expect(screen.queryByRole('button', { name: 'Editar' })).toBeNull();
   fireEvent.click(await screen.findByRole('switch', { name: 'Activar Segunda' }));
   await waitFor(() => {
     expect(screen.getAllByRole('switch', { name: /Activar /, checked: true })).toHaveLength(2);

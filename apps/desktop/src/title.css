@@ -9,7 +9,7 @@
   flex-direction: column;
   min-height: clamp(405px, 62vh, 850px);
   padding: 3.6vh var(--gutter) 4vh;
-  background: radial-gradient(ellipse at 86% 32%, #5f1622, transparent 68%);
+  background: var(--canvas);
   overflow: hidden;
 }
 .title-art,
@@ -45,8 +45,8 @@
 .title-hero::before {
   content: '';
   background:
-    linear-gradient(0deg, #090909, transparent 32%),
-    linear-gradient(90deg, #090909 5%, #090909e8 27%, #09090999 53%, transparent 80%),
+    linear-gradient(0deg, #232323, transparent 32%),
+    linear-gradient(90deg, #232323 5%, #232323e8 27%, #23232399 53%, transparent 80%),
     linear-gradient(180deg, #0007, transparent 26%);
 }
 .title-nav {
@@ -292,7 +292,7 @@
   aspect-ratio: 16/9;
   overflow: hidden;
   border-radius: 6px;
-  background: linear-gradient(140deg, #41171f, #201b20);
+  background: var(--surface);
 }
 .still img {
   width: 100%;
@@ -454,7 +454,7 @@
   border-bottom: 1px solid #ffffff1a;
 }
 .streams input {
-  background: #090909;
+  background: #232323;
   padding: 12px;
   min-width: 0;
   flex: 1;
