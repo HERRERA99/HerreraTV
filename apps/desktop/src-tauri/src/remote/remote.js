@@ -31,13 +31,40 @@ function remember(value) {
   }
 }
 
+// What the desktop allows (pairing, idle or controls) and the tab the user chose.
+let screen = 'pairing';
+let view = remembered('view', 'pad');
+function remembered(name, fallback) {
+  try {
+    return localStorage.getItem(name) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
 function show(name) {
-  $('catalog').hidden = name === 'pairing';
-  if (name === 'pairing') {
+  screen = name;
+  const paired = name !== 'pairing';
+  if (!paired) {
     $('results').replaceChildren();
     $('feedback').textContent = '';
   }
-  for (const id of ['pairing', 'idle', 'controls']) $(id).hidden = id !== name;
+  $('tabs').hidden = !paired;
+  for (const tab of document.querySelectorAll('[data-view]'))
+    tab.setAttribute('aria-pressed', String(tab.dataset.view === view));
+  $('pairing').hidden = paired;
+  $('pad').hidden = !paired || view !== 'pad';
+  $('catalog').hidden = !paired || view !== 'search';
+  $('idle').hidden = !paired || view !== 'play' || name !== 'idle';
+  $('controls').hidden = !paired || view !== 'play' || name !== 'controls';
+}
+function choose(next) {
+  view = next;
+  try {
+    localStorage.setItem('view', next);
+  } catch {
+    // The tab lasts while the page is open.
+  }
+  show(screen);
 }
 function clock(seconds) {
   const n = Math.max(0, Math.floor(seconds));
@@ -95,6 +122,11 @@ const states = {
 };
 
 function draw() {
+  const stopped = playing?.state === 'paused';
+  $('padToggle').disabled = !['playing', 'paused'].includes(playing?.state);
+  $('padToggle').classList.toggle('paused', stopped);
+  $('padToggle').setAttribute('aria-label', stopped ? 'Reproducir' : 'Pausar');
+  $('padToggle').lastElementChild.textContent = stopped ? 'Reproducir' : 'Pausa';
   if (!playing) {
     show('idle');
     return;
@@ -175,8 +207,72 @@ $('form').addEventListener('submit', (e) => {
   e.preventDefault();
   void pair($('code').value.trim());
 });
-$('toggle').addEventListener('click', () => {
+function toggle() {
   if (playing) void send(playing.state === 'paused' ? 'play' : 'pause');
+}
+$('toggle').addEventListener('click', toggle);
+$('padToggle').addEventListener('click', toggle);
+for (const tab of document.querySelectorAll('[data-view]'))
+  tab.addEventListener('click', () => choose(tab.dataset.view));
+
+// The pad works like the remote of a TV. A press goes out at once; holding an arrow repeats
+// it, and a swipe across the pad moves in that direction.
+function steer(code) {
+  navigator.vibrate?.(8);
+  void send('navigate', code);
+}
+let repeat = 0;
+let swipe = null;
+function release() {
+  clearTimeout(repeat);
+  repeat = 0;
+}
+for (const button of document.querySelectorAll('[data-press]')) {
+  const code = Number(button.dataset.press);
+  const arrow = code < 4;
+  button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    swipe = { x: event.clientX, y: event.clientY, code, moved: false };
+    if (!arrow) return;
+    steer(code);
+    swipe.sent = true;
+    const again = (delay) => {
+      repeat = setTimeout(() => {
+        if (swipe?.moved) return;
+        steer(code);
+        again(140);
+      }, delay);
+    };
+    again(450);
+  });
+  // A keyboard or a screen reader clicks without pointer events.
+  button.addEventListener('click', (event) => {
+    if (event.detail === 0) steer(code);
+  });
+}
+$('dpad').addEventListener('pointermove', (event) => {
+  if (!swipe || swipe.moved) return;
+  const x = event.clientX - swipe.x;
+  const y = event.clientY - swipe.y;
+  if (Math.hypot(x, y) < 36) return;
+  swipe.moved = true;
+  release();
+  // Undo nothing: a swipe that started on an arrow already moved once in that direction,
+  // so only a swipe elsewhere or the other way sends its own press.
+  const code = Math.abs(x) > Math.abs(y) ? (x > 0 ? 3 : 2) : y > 0 ? 1 : 0;
+  if (!swipe.sent || code !== swipe.code) steer(code);
+});
+function end() {
+  release();
+  const done = swipe;
+  swipe = null;
+  // OK and back go out when the finger lifts without sliding, like a tap.
+  if (done && !done.moved && done.code >= 4) steer(done.code);
+}
+document.addEventListener('pointerup', end);
+document.addEventListener('pointercancel', () => {
+  release();
+  swipe = null;
 });
 $('mute').addEventListener('click', () => {
   if (playing) void send('mute', playing.muted ? 0 : 1);

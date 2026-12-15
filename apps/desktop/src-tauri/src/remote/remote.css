@@ -262,3 +262,108 @@ input[type='range'] {
   font-size: 14px;
   margin: 6px 0;
 }
+
+#tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 18px 0 0;
+  padding: 4px;
+  border-radius: 14px;
+  background: #ffffff10;
+}
+#tabs button {
+  min-height: 42px;
+  border-radius: 10px;
+  background: none;
+  color: #b6b6b6;
+  font-size: 15px;
+}
+#tabs button[aria-pressed='true'] {
+  background: #ffffff1f;
+  color: #fafafa;
+}
+#pad {
+  gap: 26px;
+  touch-action: manipulation;
+}
+#dpad {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  width: min(78vw, 330px, 52dvh);
+  aspect-ratio: 1;
+  margin: auto auto 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff0d 0 55%, #ffffff17 56%);
+  touch-action: none;
+  overflow: hidden;
+}
+#dpad button {
+  min-height: 0;
+  border-radius: 0;
+  background: none;
+}
+#dpad button:active:not(:disabled) {
+  background: #ffffff1a;
+  transform: none;
+}
+#dpad .up {
+  grid-area: 1 / 2;
+}
+#dpad .left {
+  grid-area: 2 / 1;
+}
+#dpad .right {
+  grid-area: 2 / 3;
+}
+#dpad .down {
+  grid-area: 3 / 2;
+}
+#dpad .ok {
+  grid-area: 2 / 2;
+  margin: 8%;
+  border-radius: 50%;
+  background: #c9091b;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+}
+#dpad .ok:active {
+  background: #e01326;
+  transform: scale(0.95);
+}
+#dpad svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 2.2;
+}
+.hint {
+  font-size: 13px;
+  text-align: center;
+}
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.keys button {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.keys svg {
+  width: 24px;
+  height: 24px;
+}
+#padToggle svg {
+  fill: currentColor;
+  stroke: none;
+}
+#padToggle.paused .pause,
+#padToggle:not(.paused) .play {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #dpad .ok:active {
+    transform: none;
+  }
+}

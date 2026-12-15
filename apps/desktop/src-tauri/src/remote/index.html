@@ -20,6 +20,46 @@
 
     <noscript>Activa JavaScript para usar el mando.</noscript>
 
+    <nav id="tabs" aria-label="Secciones" hidden>
+      <button data-view="pad">Mando</button>
+      <button data-view="play">Reproducción</button>
+      <button data-view="search">Buscar</button>
+    </nav>
+
+    <main id="pad" hidden>
+      <div id="dpad" role="group" aria-label="Flechas">
+        <button class="up" data-press="0" aria-label="Arriba">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+        </button>
+        <button class="left" data-press="2" aria-label="Izquierda">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <button class="ok" data-press="4" aria-label="Aceptar">OK</button>
+        <button class="right" data-press="3" aria-label="Derecha">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+        <button class="down" data-press="1" aria-label="Abajo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
+      <p class="hint">Desliza sobre la cruceta o mantén una flecha para avanzar más rápido.</p>
+      <section class="keys" aria-label="Teclas">
+        <button data-press="5" aria-label="Atrás">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />
+          </svg>
+          <span>Atrás</span>
+        </button>
+        <button id="padToggle" aria-label="Pausar" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path class="pause" d="M7 4h3v16H7zM14 4h3v16h-3z" />
+            <path class="play" d="M7 4l13 8-13 8z" />
+          </svg>
+          <span>Pausa</span>
+        </button>
+      </section>
+    </main>
+
     <main id="pairing" hidden>
       <h2>Vincular este móvil</h2>
       <p>Escribe el código que aparece en HerreraTV, en Ajustes › Mando desde el móvil.</p>

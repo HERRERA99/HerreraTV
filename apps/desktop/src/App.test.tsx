@@ -1415,7 +1415,8 @@ describe('Phone remote', () => {
     await waitFor(() => {
       expect(last()).toMatchObject({ title: 'Dos', volume: 30, canNext: false, canBack: true });
     });
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // Back on the phone's pad leaves the player, as Escape does.
+    await send('navigate', 5);
     expect(last()).toBeNull();
     await send('pause');
     expect(called('play')).toHaveLength(2);
