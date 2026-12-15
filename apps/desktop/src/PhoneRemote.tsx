@@ -53,8 +53,8 @@ export function PhoneRemote() {
           <span>
             Usar un móvil como mando
             <small>
-              Abre un puerto en tu red local mientras esté activo. El móvil solo puede controlar la
-              reproducción.
+              Abre un puerto en tu red local mientras esté activo. Los móviles vinculados pueden
+              buscar en el catálogo, elegir títulos y controlar la reproducción.
             </small>
           </span>
           <input

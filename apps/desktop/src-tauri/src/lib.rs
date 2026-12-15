@@ -81,6 +81,7 @@ pub fn run() {
             catalog::play,
             player::control,
             remote::remote_status,
+            remote::remote_results,
             remote::remote_start,
             remote::remote_stop,
             remote::remote_code,

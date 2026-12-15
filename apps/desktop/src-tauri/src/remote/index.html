@@ -38,6 +38,25 @@
       <p id="problem" role="alert"></p>
     </main>
 
+    <section id="catalog" hidden>
+      <form id="lookup">
+        <select id="kind" aria-label="Tipo">
+          <option value="live">Canales</option>
+          <option value="movie">Películas</option>
+          <option value="series">Series</option>
+        </select>
+        <input
+          id="query"
+          type="search"
+          aria-label="Buscar título"
+          placeholder="Buscar"
+          maxlength="60"
+        />
+        <button>Buscar</button>
+      </form>
+      <p role="status" id="feedback"></p>
+      <div id="results"></div>
+    </section>
     <main id="idle" hidden>
       <h2>No hay nada en reproducción</h2>
       <p>Elige algo en HerreraTV y los controles aparecerán aquí.</p>

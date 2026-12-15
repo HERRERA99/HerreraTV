@@ -3,7 +3,10 @@
 // same as the keyboard and the viewer sees it on screen.
 import { listen } from '@tauri-apps/api/event';
 import { useEffect, useSyncExternalStore } from 'react';
-import { api } from './api';
+import { invoke } from '@tauri-apps/api/core';
+import { useEffectEvent } from 'react';
+import { api, episodeLabel, visibleName, type Entry } from './api';
+import { usePreferences } from './preferences';
 
 export interface RemoteStatus {
   /** Where the phone finds the remote, or null while it is off. */
@@ -38,7 +41,15 @@ export interface RemotePlaying {
   canNext: boolean;
   canBack: boolean;
 }
-type Notice = { type: 'changed' } | ({ type: 'command' } & RemoteCommand);
+interface BrowseRequest {
+  type: 'browse';
+  request: number;
+  kind: 'live' | 'movie' | 'series' | 'episodes' | 'open';
+  token: string;
+  query: string;
+  offset: number;
+}
+type Notice = BrowseRequest | { type: 'changed' } | ({ type: 'command' } & RemoteCommand);
 
 let status: RemoteStatus | null = null;
 const listeners = new Set<() => void>();
@@ -64,9 +75,70 @@ export function onCommand(handler: (command: RemoteCommand) => void) {
 }
 
 /** Keep the link with the remote while the library is open. */
-export function useRemoteLink() {
+export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, generation: number) {
+  const launch = useEffectEvent(start);
+  const { safe } = usePreferences();
   useEffect(() => {
     let alive = true;
+    const choices = new Map<string, { item: Entry; items: Entry[] }>();
+    async function browse({ kind, query, offset, token }: BrowseRequest) {
+      const choice = choices.get(token);
+      let items: Entry[];
+      if (kind === 'open') {
+        if (!choice || choice.item.kind === 'series' || !alive) return null;
+        const { item, items: queue } = choice;
+        if (item.kind !== 'live' && !item.variant) {
+          const versions = await api.variants(0, item);
+          if (!choices.has(token)) return null;
+          if (versions.length > 1) {
+            choices.delete(token);
+            return versions.slice(0, 30).map((version) => {
+              const key = crypto.randomUUID();
+              choices.set(key, { item: { ...item, variant: version.id }, items: queue });
+              return { token: key, label: version.label, series: false };
+            });
+          }
+          const first = versions[0];
+          if (first) {
+            launch({ ...item, variant: first.id }, queue);
+            return [];
+          }
+        }
+        launch(item, queue);
+        return [];
+      }
+      if (kind === 'episodes') {
+        if (choice?.item.kind !== 'series') return null;
+        const series = choice.item;
+        const cached = await api.title(0, 'series', series.id);
+        items = cached.episodes.length
+          ? cached.episodes
+          : (await api.title(0, 'series', series.id, true)).episodes;
+      } else {
+        items = (
+          await api.browse(0, { kind, query, offset, category: '', limit: 30, filters: { safe } })
+        ).items;
+      }
+      if (!alive) return null;
+      const page = kind === 'episodes' ? items.slice(offset, offset + 30) : items;
+      const rows = page.map((item) => {
+        const key = crypto.randomUUID();
+        choices.set(key, { item, items });
+        return {
+          token: key,
+          label:
+            item.kind === 'episode'
+              ? episodeLabel(item) || visibleName(item)
+              : item.title + (item.year ? ' · ' + String(item.year) : ''),
+          series: item.kind === 'series',
+        };
+      });
+      for (const key of choices.keys()) {
+        if (choices.size <= 300) break;
+        choices.delete(key);
+      }
+      return rows;
+    }
     let stop: (() => void) | null = null;
     const refresh = () => {
       void api
@@ -78,7 +150,12 @@ export function useRemoteLink() {
     };
     void listen<Notice>('remote', ({ payload }) => {
       if (payload.type === 'command') obey?.(payload);
-      else refresh();
+      else if (payload.type === 'browse') {
+        void browse(payload)
+          .catch(() => null)
+          .then((rows) => invoke('remote_results', { request: payload.request, rows }))
+          .catch(() => undefined);
+      } else refresh();
     })
       .then((off) => {
         if (alive) stop = off;
@@ -88,7 +165,8 @@ export function useRemoteLink() {
     refresh();
     return () => {
       alive = false;
+      choices.clear();
       stop?.();
     };
-  }, []);
+  }, [generation, safe]);
 }

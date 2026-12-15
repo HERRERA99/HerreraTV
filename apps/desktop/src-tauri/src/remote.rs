@@ -4,7 +4,7 @@
 //! The listener exists only while the viewer keeps the feature on. A phone pairs once with a
 //! short code and then holds a random key, kept in memory until it is revoked, the feature is
 //! turned off or the application closes. A key reads what is playing and sends the commands
-//! below. It reaches neither the library nor the sources.
+//! below. Library searches return display labels and temporary selection tokens.
 use axum::{
     Router,
     body::{Body, Bytes},
@@ -68,6 +68,13 @@ struct Command {
 enum Notice {
     /// A phone paired or the code stopped working.
     Changed,
+    Browse {
+        request: u32,
+        kind: String,
+        query: String,
+        token: String,
+        offset: u32,
+    },
     Command {
         action: &'static str,
         value: Option<f64>,
@@ -126,6 +133,8 @@ struct Inner {
     code: Option<Code>,
     phones: Vec<Phone>,
     serial: u32,
+    request: u32,
+    pending: std::collections::HashMap<u32, tokio::sync::oneshot::Sender<Reply>>,
     playing: Option<Playing>,
 }
 
@@ -353,6 +362,7 @@ impl Remote {
         }
         inner.code = None;
         inner.phones.clear();
+        inner.pending.clear();
     }
 
     fn status(&self) -> Status {
@@ -414,6 +424,7 @@ impl Remote {
                 page("image/svg+xml", include_str!("../../../../assets/logo.svg")),
             )
             .route("/pair", post(pair))
+            .route("/browse", post(browse))
             .route("/state", get(state))
             .route("/command", post(command))
             .layer(DefaultBodyLimit::max(BODY))
@@ -490,6 +501,80 @@ async fn pair(Shared(remote): Shared<Remote>, headers: HeaderMap, body: Bytes) -
             (remote.notify)(Notice::Changed);
             json(StatusCode::FORBIDDEN, &serde_json::json!("expired"))
         }
+    }
+}
+
+#[derive(Deserialize)]
+struct BrowseRequest {
+    kind: String,
+    #[serde(default)]
+    query: String,
+    #[serde(default)]
+    token: String,
+    #[serde(default)]
+    offset: u32,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(super) struct ResultRow {
+    token: String,
+    label: String,
+    series: bool,
+}
+
+type Reply = Option<Vec<ResultRow>>;
+#[tauri::command]
+pub(super) fn remote_results(remote: State<'_, Remote>, request: u32, rows: Reply) {
+    if let Some(reply) = remote.lock().pending.remove(&request) {
+        let _ = reply.send(rows);
+    }
+}
+
+async fn browse(Shared(remote): Shared<Remote>, headers: HeaderMap, body: Bytes) -> Response {
+    let (send, receive) = tokio::sync::oneshot::channel();
+    let (request, input) = {
+        let mut inner = remote.lock();
+        if !inner.knows(&headers) {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+        inner.pending.retain(|_, tx| !tx.is_closed());
+        if inner.pending.len() >= 8 {
+            return StatusCode::TOO_MANY_REQUESTS.into_response();
+        }
+        let Ok(input) = serde_json::from_slice::<BrowseRequest>(&body) else {
+            return StatusCode::BAD_REQUEST.into_response();
+        };
+        if !matches!(
+            input.kind.as_str(),
+            "live" | "movie" | "series" | "episodes" | "open"
+        ) || input.query.len() > 240
+            || input.token.len() > 64
+            || input.offset > 1_000_000
+        {
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        inner.request = inner.request.wrapping_add(1);
+        let request = inner.request;
+        inner.pending.insert(request, send);
+        (request, input)
+    };
+
+    (remote.notify)(Notice::Browse {
+        request,
+        kind: input.kind,
+        query: input.query,
+        token: input.token,
+        offset: input.offset,
+    });
+    let result = tokio::time::timeout(Duration::from_secs(12), receive).await;
+    let mut inner = remote.lock();
+    inner.pending.remove(&request);
+    if !inner.knows(&headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match result {
+        Ok(Ok(Some(rows))) => json(StatusCode::OK, &rows),
+        _ => StatusCode::CONFLICT.into_response(),
     }
 }
 
@@ -713,6 +798,13 @@ mod tests {
         let phones = remote.status().phones;
         assert_eq!(phones[0].name, "iPhone");
 
+        assert_eq!(send(address, "/browse", "", "{}").await.0, 401);
+        assert_eq!(
+            send(address, "/browse", key, r#"{"kind":"credentials"}"#)
+                .await
+                .0,
+            400
+        );
         let pause = r#"{"action":"pause"}"#;
         assert_eq!(send(address, "/command", key, pause).await.0, 204);
         assert_eq!(
