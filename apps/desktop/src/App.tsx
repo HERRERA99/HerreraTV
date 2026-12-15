@@ -4,6 +4,7 @@ import { api, message, type Account } from './api';
 import { updateGuide } from './guide';
 import { forgetLinks } from './links';
 import { uncover } from './motion';
+import { Profiles } from './Profiles';
 import { Startup } from './Startup';
 import { Welcome } from './Welcome';
 import { Library } from './Library';
@@ -24,6 +25,7 @@ function refresh(account: Account) {
 }
 
 export function App() {
+  const [profile, setProfile] = useState({ id: 0, name: 'Principal' });
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [form, setForm] = useState<'new' | Account | null>(null);
   const [busy, wait] = useState(false);
@@ -165,6 +167,8 @@ export function App() {
     );
   return (
     <Library
+      key={profile.id}
+      profile={profile.name}
       account={current}
       generation={generation}
       offer={offer}
@@ -173,22 +177,25 @@ export function App() {
         setError('');
       }}
       settings={
-        <Settings
-          accounts={accounts}
-          current={current}
-          busy={busy}
-          onSelect={(a) => void toggle(a)}
-          onForm={setForm}
-          manage={manage}
-          updates={updates}
-          changed={() => {
-            update((n) => n + 1);
-            void api
-              .accounts()
-              .then(setAccounts)
-              .catch(() => undefined);
-          }}
-        />
+        <>
+          <Profiles current={profile} select={setProfile} />
+          <Settings
+            accounts={accounts}
+            current={current}
+            busy={busy}
+            onSelect={(a) => void toggle(a)}
+            onForm={setForm}
+            manage={manage}
+            updates={updates}
+            changed={() => {
+              update((n) => n + 1);
+              void api
+                .accounts()
+                .then(setAccounts)
+                .catch(() => undefined);
+            }}
+          />
+        </>
       }
     />
   );

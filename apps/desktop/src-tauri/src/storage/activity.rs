@@ -25,9 +25,12 @@ impl Store {
             .map_err(database)?;
         let count = tx
             .execute(
-                "INSERT INTO activity(account,kind,id,favorite)
+                &format!(
+                    "INSERT INTO {table}(account,kind,id,favorite)
             SELECT account,kind,id,?4 FROM media WHERE account=?1 AND kind=?2 AND id=?3
             ON CONFLICT(account,kind,id) DO UPDATE SET favorite=excluded.favorite",
+                    table = self.activity_table()
+                ),
                 params![id, kind, media, value],
             )
             .map_err(database)?;
@@ -37,9 +40,12 @@ impl Store {
         if kind == "live" && !value {
             // The mark belongs to the channel, whichever source it was saved from.
             tx.execute(
-                "UPDATE activity SET favorite=0 WHERE account=?1 AND kind='live' AND id IN
+                &format!(
+                    "UPDATE {table} SET favorite=0 WHERE account=?1 AND kind='live' AND id IN
                  (SELECT v.id FROM media m JOIN media v USING(account,kind,station)
                   WHERE m.account=?1 AND m.kind='live' AND m.id=?2)",
+                    table = self.activity_table()
+                ),
                 params![id, media],
             )
             .map_err(database)?;
@@ -66,11 +72,14 @@ impl Store {
         let count = self
             .catalog(id)?
             .execute(
-                "INSERT INTO activity(account,kind,id,position,duration,played)
+                &format!(
+                    "INSERT INTO {table}(account,kind,id,position,duration,played)
             SELECT account,kind,id,?4,?5,CAST(unixepoch('subsec')*1000 AS INTEGER) FROM media
             WHERE account=?1 AND kind=?2 AND id=?3 AND kind!='series'
             ON CONFLICT(account,kind,id) DO UPDATE SET position=excluded.position,
                 duration=excluded.duration,played=excluded.played,hidden=0",
+                    table = self.activity_table()
+                ),
                 params![id, kind, media, position, duration],
             )
             .map_err(database)?;
@@ -102,7 +111,7 @@ impl Store {
             // The real length keeps the progress bar meaningful when it is known.
             db.execute(
                 &format!(
-                    "INSERT INTO activity(account,kind,id,position,duration)
+                    "INSERT INTO {table}(account,kind,id,position,duration)
                      SELECT m.account,m.kind,m.id,w.length,w.length FROM media m
                      JOIN (SELECT x.rowid AS target,MAX(1,IFNULL(CAST(
                         json_extract(x.metadata,'$.seconds') AS REAL),1)) AS length FROM media x
@@ -110,16 +119,18 @@ impl Store {
                      WHERE m.account=?1 AND {target}
                      ON CONFLICT(account,kind,id) DO UPDATE SET
                         duration=MAX(duration,excluded.duration),
-                        position=MAX(duration,excluded.duration)"
+                        position=MAX(duration,excluded.duration)",
+                    table = self.activity_table()
                 ),
                 params![id, kind, media, season],
             )
         } else {
             db.execute(
                 &format!(
-                    "UPDATE activity SET position=0,duration=0 WHERE rowid IN
+                    "UPDATE {table} SET position=0,duration=0 WHERE rowid IN
                      (SELECT a.rowid FROM media m JOIN activity a USING(account,kind,id)
-                      WHERE m.account=?1 AND {target})"
+                      WHERE m.account=?1 AND {target})",
+                    table = self.activity_table()
                 ),
                 params![id, kind, media, season],
             )
@@ -135,10 +146,13 @@ impl Store {
     pub(crate) fn dismiss(&self, id: i64, kind: &str, media: &str) -> Result<()> {
         self.catalog(id)?
             .execute(
-                "UPDATE activity SET hidden=1 WHERE account=?1 AND (
+                &format!(
+                    "UPDATE {table} SET hidden=1 WHERE account=?1 AND (
                     (kind=?2 AND id=?3) OR (kind='episode' AND ?2='episode' AND id IN
                     (SELECT v.id FROM media m JOIN media v USING(account,series_id)
                      WHERE m.account=?1 AND m.kind='episode' AND m.id=?3)))",
+                    table = self.activity_table()
+                ),
                 params![id, kind, media],
             )
             .map_err(database)?;
@@ -164,15 +178,21 @@ impl Store {
             .map_err(database)?;
         let count = tx
             .execute(
-                "UPDATE activity SET played=NULL,position=0,duration=0,hidden=0
+                &format!(
+                    "UPDATE {table} SET played=NULL,position=0,duration=0,hidden=0
                  WHERE account=?1 AND (?2='' OR kind=?2) AND (?3='' OR id=?3)
                  AND (played IS NOT NULL OR position>0)",
+                    table = self.activity_table()
+                ),
                 params![id, kind, media],
             )
             .map_err(database)?;
         tx.execute(
-            "DELETE FROM activity WHERE account=?1 AND favorite=0 AND played IS NULL
+            &format!(
+                "DELETE FROM {table} WHERE account=?1 AND favorite=0 AND played IS NULL
              AND position=0",
+                table = self.activity_table()
+            ),
             [id],
         )
         .map_err(database)?;

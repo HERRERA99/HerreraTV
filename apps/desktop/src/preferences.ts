@@ -17,7 +17,22 @@ export interface Preferences {
   updates: boolean;
 }
 
-const key = 'preferences';
+let active = 0;
+export function profileKey(name: string) {
+  return active === 0 ? name : 'profile:' + String(active) + ':' + name;
+}
+export function personalStorage() {
+  return active === -1 ? sessionStorage : localStorage;
+}
+export function switchPreferences(id: number) {
+  if (active === -1) {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith('profile:-1:')) sessionStorage.removeItem(key);
+  }
+  active = id;
+  for (const notify of listeners) notify();
+}
+
 const initial: Preferences = {
   language: 'es',
   subtitles: '',
@@ -31,7 +46,7 @@ let raw: string | null = null;
 let value = initial;
 
 export function preferences(): Preferences {
-  const stored = localStorage.getItem(key);
+  const stored = personalStorage().getItem(profileKey('preferences'));
   if (stored !== raw) {
     raw = stored;
     try {
@@ -44,7 +59,10 @@ export function preferences(): Preferences {
 }
 
 export function prefer(change: Partial<Preferences>) {
-  localStorage.setItem(key, JSON.stringify({ ...preferences(), ...change }));
+  personalStorage().setItem(
+    profileKey('preferences'),
+    JSON.stringify({ ...preferences(), ...change }),
+  );
   for (const notify of listeners) notify();
 }
 

@@ -71,7 +71,7 @@ pub(super) fn playlist_episodes(db: &Connection, account: Option<i64>) -> Result
     }
     if account.is_none() {
         db.execute(
-            "UPDATE activity AS a SET kind='episode' WHERE kind='movie' AND EXISTS(
+            "UPDATE main.activity AS a SET kind='episode' WHERE kind='movie' AND EXISTS(
             SELECT 1 FROM media m JOIN accounts p ON p.id=m.account WHERE p.kind!='xtream'
             AND m.kind='episode' AND m.account=a.account AND m.id=a.id)",
             [],

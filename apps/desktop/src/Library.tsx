@@ -46,6 +46,7 @@ const nav: [View, typeof Tv][] = [
   ['settings', Settings2],
 ];
 interface Props {
+  profile: string;
   account: Account;
   settings: ReactNode;
   /** Shown over every section, except during playback. */
@@ -54,7 +55,7 @@ interface Props {
   notice: string;
   dismiss: () => void;
 }
-export function Library({ account, settings, offer, generation, notice, dismiss }: Props) {
+export function Library({ profile, account, settings, offer, generation, notice, dismiss }: Props) {
   const [view, setView] = useState<View>('home');
   const [revision, reload] = useState(0);
   const [navigation, reset] = useState(0);
@@ -174,9 +175,9 @@ export function Library({ account, settings, offer, generation, notice, dismiss 
               navigate('settings');
             }}
           >
-            <b>{account.name[0]?.toUpperCase()}</b>
+            <b>{profile[0]?.toUpperCase()}</b>
             <span>
-              {account.name}
+              {profile}
               <small>Gestionar fuentes</small>
             </span>
           </button>

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every way to play a film or an episode, from accounts, playlists and add-ons alike.
+import { profileKey, personalStorage } from './preferences';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import {
@@ -291,7 +292,7 @@ function Addons({
   const media = episode ? item.seriesId : item.id;
   const storage = ['imdb', kind, media].join(':');
   const [title, know] = useState<{ imdb: string | null; stremio: boolean } | null>(null);
-  const [saved, save] = useState(() => localStorage.getItem(storage) ?? '');
+  const [saved, save] = useState(() => personalStorage().getItem(profileKey(storage)) ?? '');
   const [matching, match] = useState(false);
   const [name, edit] = useState((episode ? item.series : null) ?? item.title);
   const [results, list] = useState<Candidate[]>([]);
@@ -328,7 +329,7 @@ function Addons({
   const video = episode && !native ? [id, season, number].join(':') : id;
 
   function select(value: string) {
-    localStorage.setItem(storage, value);
+    personalStorage().setItem(profileKey(storage), value);
     save(value);
     match(false);
     list([]);
