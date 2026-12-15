@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 · 2026-12-15
+
 The first version published on GitHub. Earlier copies do not update themselves, so install this
 one by hand over them. The library, the accounts and the settings are kept.
 

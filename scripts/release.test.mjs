@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { bump, checkSignature, compare, manifest, runtimes, section, version } from './release.mjs';
+import {
+  bump,
+  checkSignature,
+  compare,
+  manifest,
+  publicKey,
+  runtimes,
+  section,
+  setKey,
+  version,
+} from './release.mjs';
 
 const cargo =
   '[workspace]\nresolver = "3"\n\n[workspace.package]\nversion = "0.2.0"\nrust-version = "1.99"\n';
@@ -75,4 +85,37 @@ test('the installer runtimes are pinned', () => {
   assert.match(found.mpvCommit, /^[0-9a-f]+$/);
   assert.match(found.ffmpeg, /^\d+\.\d+/);
   assert.throws(() => runtimes(script.replace(/\$ffmpegHash = .*/, '')), /FFmpeg/);
+});
+
+test('the updater key is set once, from the public file', () => {
+  assert.equal(publicKey(key + '\n'), key);
+  assert.throws(() => publicKey(signed), /not the \.pub file/);
+  assert.throws(() => publicKey('hello'), /not the \.pub file/);
+  const config =
+    '{\n  "plugins": {\n    "updater": {\n      "pubkey": "",\n      "x": 1\n    }\n  }\n}\n';
+  const next = setKey(config, key);
+  assert.equal(JSON.parse(next).plugins.updater.pubkey, key);
+  assert.equal(next.replace(key, ''), config);
+  assert.equal(setKey(next, key), next);
+  assert.throws(() => setKey(next, 'other'), /another key/);
+});
+
+test('Cargo.toml holds the only version', () => {
+  const root = new URL('../', import.meta.url);
+  const current = version(
+    readFileSync(new URL('Cargo.toml', root), 'utf8').replaceAll('\r\n', '\n'),
+  );
+  for (const file of [
+    'package.json',
+    'apps/desktop/package.json',
+    'apps/desktop/src-tauri/tauri.conf.json',
+  ])
+    assert.equal(JSON.parse(readFileSync(new URL(file, root), 'utf8')).version, undefined, file);
+  const lock = readFileSync(new URL('Cargo.lock', root), 'utf8');
+  for (const name of ['herreratv', 'htv-api', 'htv-core', 'htv-player'])
+    assert.match(
+      lock,
+      new RegExp(`name = "${name}"\\r?\\nversion = "${current.replaceAll('.', '\\.')}"`),
+      name,
+    );
 });

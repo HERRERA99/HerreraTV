@@ -4,6 +4,7 @@
 //   node scripts/release.mjs check [tag]           tells whether this commit can be released
 //   node scripts/release.mjs notes                 prints the release notes
 //   node scripts/release.mjs manifest <installer>  checks <installer>.sig, writes latest.json
+//   node scripts/release.mjs key <file.pub>        sets the updater public key, once
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash, createPublicKey, verify } from 'node:crypto';
@@ -86,6 +87,33 @@ export function checkSignature(data, signature, publicKey, expected) {
     throw new Error(`The installer was not signed for version ${expected}`);
 }
 
+/**
+ * The public key as `tauri.conf.json` keeps it: the `.pub` file of `tauri signer generate`, which
+ * is already base64. Throws for anything else, such as the private key.
+ */
+export function publicKey(text) {
+  const value = text.trim();
+  const [comment = '', encoded = ''] = Buffer.from(value, 'base64').toString('utf8').split('\n');
+  const key = Buffer.from(encoded, 'base64');
+  if (
+    !/^untrusted comment: minisign public key/.test(comment) ||
+    key.length !== 42 ||
+    key.toString('latin1', 0, 2) !== 'Ed'
+  )
+    throw new Error('This is not the .pub file written by "tauri signer generate"');
+  return value;
+}
+
+/** Puts the public key in `tauri.conf.json`, which must not have another one. */
+export function setKey(config, key) {
+  const current = JSON.parse(config).plugins.updater.pubkey;
+  if (current && current !== key)
+    throw new Error(
+      'tauri.conf.json already has another key. Installed copies only trust that one',
+    );
+  return config.replace(/("pubkey": )"[^"]*"/, (_, name) => name + JSON.stringify(key));
+}
+
 export function manifest(name, signature, release, date) {
   return {
     version: release,
@@ -153,6 +181,13 @@ function main([command, argument]) {
         join(dirname(argument), 'latest.json'),
         JSON.stringify(content, null, 2) + '\n',
       );
+      break;
+    }
+    case 'key': {
+      if (!argument) throw new Error('Usage: pnpm release key <file.pub>');
+      const key = publicKey(read(argument));
+      writeFileSync(path.tauri, setKey(read(path.tauri), key));
+      console.log('Updater public key set. Merge tauri.conf.json through a pull request.');
       break;
     }
     default: {
