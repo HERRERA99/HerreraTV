@@ -561,22 +561,6 @@ impl Store {
         Ok(store)
     }
 
-    pub(crate) fn collections(&self, safe: bool) -> Result<Vec<serde_json::Value>> {
-        let db = self.connect()?;
-        db.prepare("WITH films AS (
-         SELECT unified,MIN(m.name) AS title,MIN(year) AS year,
-          MIN(NULLIF(TRIM(json_extract(metadata,'$.collection')),'')) AS saga,
-          MIN(NULLIF(CAST(json_extract(metadata,'$.part') AS INTEGER),0)) AS part,
-          MAX(a.active) AS available FROM media m JOIN accounts a ON a.id=m.account
-          WHERE m.kind='movie' AND unified IS NOT NULL AND (?1=0 OR adult=0) GROUP BY unified)
-         SELECT unified,title,year,saga,part,available FROM films WHERE saga IS NOT NULL
-         ORDER BY saga COLLATE NOCASE,part IS NULL,part,year IS NULL,year,title")
-        .map_err(database)?.query_map([safe],|r|Ok(serde_json::json!({
-           "id":r.get::<_,String>(0)?,"title":r.get::<_,String>(1)?,"year":r.get::<_,Option<i64>>(2)?,
-           "saga":r.get::<_,String>(3)?,"part":r.get::<_,Option<i64>>(4)?,"available":r.get::<_,bool>(5)?
-        }))).map_err(database)?.collect::<rusqlite::Result<_>>().map_err(database)
-    }
-
     pub(crate) fn list_titles(&self, items: &str, safe: bool) -> Result<Vec<Entry>> {
         let db = self.catalog(0)?;
         db.prepare(&format!("SELECT {COLUMNS} {JOIN}

@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import {
   Trophy,
   ListPlus,
-  Layers,
   Bookmark,
   CalendarDays,
   Clapperboard,
@@ -27,7 +26,6 @@ import {
 } from './api';
 import { Sports } from './Sports';
 import { CustomLists } from './CustomLists';
-import { Collections } from './Collections';
 import { Browse, type Seed } from './Browse';
 import { useRemoteLink } from './remote';
 import { TitlePage } from './TitlePage';
@@ -39,7 +37,6 @@ import { Presence } from './Presence';
 import { SourcePicker } from './Streams';
 
 const sections = {
-  collections: 'Sagas',
   lists: 'Mis listas',
   sports: 'Deportes',
   home: 'Inicio',
@@ -47,7 +44,7 @@ const sections = {
   ...types,
   settings: 'Ajustes',
 };
-type View = 'collections' | 'lists' | 'sports' | Filter | 'home' | 'guide' | 'settings';
+type View = 'lists' | 'sports' | Filter | 'home' | 'guide' | 'settings';
 const nav: [View, typeof Tv][] = [
   ['home', House],
   ['live', Tv],
@@ -56,7 +53,6 @@ const nav: [View, typeof Tv][] = [
   ['series', Clapperboard],
   ['sports', Trophy],
   ['lists', ListPlus],
-  ['collections', Layers],
   ['favorites', Bookmark],
   ['recent', History],
   ['', Search],
@@ -256,8 +252,6 @@ export function Library({ profile, account, settings, offer, generation, notice,
             />
           ) : view === 'lists' ? (
             !detail && <CustomLists open={visit} revision={revision + generation} />
-          ) : view === 'collections' ? (
-            <Collections open={visit} revision={revision + generation} />
           ) : view === 'settings' ? (
             <section className="page">{settings}</section>
           ) : (

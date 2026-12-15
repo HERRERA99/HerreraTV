@@ -102,8 +102,7 @@ pub fn inspect(raw: &str) -> Result<Manifest> {
 }
 
 fn metadata(v: &Value) -> BTreeMap<String, String> {
-    let mut fields = super::metadata::fields(v);
-    fields.retain(|key, _| matches!(key.as_str(), "collection" | "part"));
+    let mut fields = BTreeMap::new();
     for (field, key) in [
         ("releaseInfo", "year"),
         ("imdbRating", "rating"),

@@ -1222,29 +1222,3 @@ fn profiles_isolate_activity_and_guest_discards_it() -> Result<()> {
     assert_eq!(db.for_profile(1)?.title(id, "movie", "1")?.position, 14.);
     Ok(())
 }
-
-#[test]
-fn collections_keep_unavailable_parts_in_order() -> Result<()> {
-    let temp = temporary()?;
-    let db = &temp.0;
-    let film = |part: &str| {
-        let mut f = item("movie", part);
-        f.metadata.insert("collection".into(), "Demo".into());
-        f.metadata.insert("part".into(), part.into());
-        f
-    };
-    let first = db
-        .save(None, "First", &source(), &[film("2"), film("1")])?
-        .id;
-    let second = db.save(None, "Second", &source(), &[film("1")])?.id;
-    db.activate(second, true)?;
-    db.activate(first, false)?;
-    let rows = db.collections(false)?;
-    assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0]["part"], 1);
-    assert_eq!(rows[0]["available"], true);
-    assert_eq!(rows[1]["available"], false);
-    let ids = serde_json::json!([{"id":rows[0]["id"],"kind":"movie"}]);
-    assert_eq!(db.list_titles(&ids.to_string(), false)?.len(), 1);
-    Ok(())
-}
