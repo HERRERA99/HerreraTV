@@ -41,3 +41,15 @@
 .account.remote > .plan {
   margin: 8px 0 0;
 }
+.cast .pairing > svg {
+  flex: none;
+  color: var(--muted);
+}
+.cast ol {
+  margin: 10px 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+.cast small {
+  color: var(--muted);
+}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { preferences } from './preferences';
+import type { CastQuality, CastStatus } from './TvCast';
 import type { RemotePlaying, RemoteStatus } from './remote';
 
 export type SourceKind = 'xtream' | 'url' | 'file' | 'stremio';
@@ -260,6 +261,8 @@ const messages: Record<string, string> = {
     'Windows no ha permitido abrir el instalador. Descarga la versión nueva desde GitHub.',
   no_network: 'Este equipo no está conectado a una red local.',
   remote: 'No se ha podido abrir el puerto del mando en esa red.',
+  cast: 'No se ha podido anunciar HerreraTV a la TV en esa red. Prueba otra red o reinicia la aplicación.',
+  ffmpeg: 'No se encuentra FFmpeg, que hace falta para enviar la pantalla a la TV.',
 };
 export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)
@@ -420,4 +423,8 @@ export const api = {
   remoteCode: () => invoke<RemoteStatus>('remote_code'),
   remoteRevoke: (id: number) => invoke<RemoteStatus>('remote_revoke', { id }),
   remotePlaying: (playing: RemotePlaying | null) => invoke<null>('remote_playing', { playing }),
+  castStatus: () => invoke<CastStatus | null>('cast_status'),
+  castStart: (address?: string) => invoke<CastStatus>('cast_start', { address }),
+  castStop: () => invoke<CastStatus>('cast_stop'),
+  castQuality: (quality: CastQuality) => invoke<CastStatus>('cast_quality', { quality }),
 };

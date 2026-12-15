@@ -10,6 +10,7 @@
 | [0008 · Local application layer](0008-local-api.md) | Accepted |
 | [0009 · Releases and updates](0009-updates.md) | Accepted |
 | [0010 · Phone remote](0010-phone-remote.md) | Accepted, physical phone check pending |
+| [0011 · The screen on the TV as a media server](0011-tv-media-server.md) | Accepted, real TV check pending |
 
 Numbers are stable. Retired decisions remain in Git history. Use the [template](template.md)
 for new records and link the relevant [feature](../FEATURES.md).

@@ -8,6 +8,7 @@ import { common, placeName } from './languages';
 import { PhoneRemote } from './PhoneRemote';
 import { prefer, usePreferences } from './preferences';
 import { Toggle } from './Toggle';
+import { TvCast } from './TvCast';
 import type { Updates } from './updates';
 import { UpdateSettings } from './UpdatePanel';
 import './settings.css';
@@ -159,6 +160,7 @@ function Preferences({ account, changed }: { account: Account; changed: () => vo
         />
       </section>
       <PhoneRemote />
+      <TvCast />
       <h2>Historial</h2>
       <section className="account">
         <p>Se guarda solo en este equipo y se usa para continuar títulos y recomendarte otros.</p>
