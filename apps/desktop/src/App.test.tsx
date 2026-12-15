@@ -1571,6 +1571,30 @@ describe('Phone remote while playing', () => {
   });
 });
 
+describe('Phone remote on other screens', () => {
+  it('tells the phone the main actions of the screen and presses the one it asks for', async () => {
+    const film = entry({ enriched: true, metadata: { trailer: 'aqz-KE-bpKQ' } });
+    serve((command, args) => {
+      if (command === 'browse' && listing(args).kind === 'movie')
+        return { items: [film], total: 1, categories: [] };
+      return command === 'title_info' ? { item: film, episodes: [] } : undefined;
+    });
+    render(<App />);
+    await card('Abismo');
+    await screen.findByRole('button', { name: 'Tráiler' });
+    const last = () => (called('remote_screen').at(-1)?.screen as { actions: string[] }).actions;
+    await waitFor(() => {
+      expect(last()).toEqual(['Reproducir', 'Tráiler']);
+    });
+    await act(() => emit('remote', { type: 'command', action: 'act', value: 1 }));
+    await screen.findByRole('dialog', { name: 'Tráiler de Abismo' });
+    // Inside the trailer, the title page no longer offers anything.
+    await waitFor(() => {
+      expect(last()).not.toContain('Reproducir');
+    });
+  });
+});
+
 describe('TV server', () => {
   const off = {
     address: null,

@@ -91,6 +91,7 @@ pub fn run() {
             remote::remote_code,
             remote::remote_revoke,
             remote::remote_playing,
+            remote::remote_screen,
             cast::cast_status,
             cast::cast_start,
             cast::cast_stop,

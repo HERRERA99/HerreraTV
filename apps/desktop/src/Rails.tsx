@@ -395,6 +395,7 @@ export function Billboard({
       <div className="actions">
         <button
           className="primary"
+          data-remote-action=""
           onClick={() => {
             if (more) open(item);
             else resume(item);
@@ -416,6 +417,7 @@ export function Billboard({
         </button>
         {!more && item.kind !== 'live' && (
           <button
+            data-remote-action=""
             onClick={() => {
               open(item);
             }}

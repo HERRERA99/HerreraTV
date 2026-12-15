@@ -37,6 +37,9 @@ const CODE_LIFE: Duration = Duration::from_secs(120);
 const ATTEMPTS: u8 = 5;
 /// The largest request is a command.
 const BODY: usize = 512;
+/// Main actions of a screen the phone shows, and the longest label.
+const ACTIONS: usize = 4;
+const LABEL: usize = 48;
 
 /// What the page is playing, as far as a remote needs to know.
 #[derive(Clone, Serialize, Deserialize)]
@@ -65,6 +68,27 @@ pub(super) struct Playing {
     audio: Vec<Choice>,
     #[serde(default)]
     subtitles: Vec<Choice>,
+}
+
+/// What the current screen offers besides moving around it.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct Screen {
+    /// Labels of its main actions, such as «Reproducir», in the order the phone shows them.
+    #[serde(default)]
+    actions: Vec<String>,
+}
+
+impl Screen {
+    /// Keep what a phone can show: a few short labels.
+    fn trim(mut self) -> Self {
+        self.actions.truncate(ACTIONS);
+        for label in &mut self.actions {
+            if let Some((cut, _)) = label.char_indices().nth(LABEL) {
+                label.truncate(cut);
+            }
+        }
+        self
+    }
 }
 
 /// An audio or subtitle track.
@@ -160,6 +184,23 @@ fn steer(command: &Command) -> std::result::Result<Notice, StatusCode> {
     }
 }
 
+/// Press one of the main actions of the screen, by its position.
+fn act(command: &Command, screen: &Screen) -> std::result::Result<Notice, StatusCode> {
+    match command.value {
+        Some(n) if n.fract() == 0. && n >= 0. => {
+            if (n as usize) < screen.actions.len() {
+                Ok(Notice::Command {
+                    action: "act",
+                    value: Some(n),
+                })
+            } else {
+                Err(StatusCode::CONFLICT)
+            }
+        }
+        _ => Err(StatusCode::BAD_REQUEST),
+    }
+}
+
 struct Code {
     digits: String,
     deadline: Instant,
@@ -190,6 +231,7 @@ struct Inner {
     request: u32,
     pending: std::collections::HashMap<u32, tokio::sync::oneshot::Sender<Reply>>,
     playing: Option<Playing>,
+    screen: Screen,
 }
 
 impl Inner {
@@ -637,7 +679,10 @@ async fn state(Shared(remote): Shared<Remote>, headers: HeaderMap) -> Response {
     if !inner.knows(&headers) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    json(StatusCode::OK, &inner.playing)
+    json(
+        StatusCode::OK,
+        &serde_json::json!({ "playing": inner.playing, "screen": inner.screen }),
+    )
 }
 
 async fn command(Shared(remote): Shared<Remote>, headers: HeaderMap, body: Bytes) -> Response {
@@ -651,6 +696,8 @@ async fn command(Shared(remote): Shared<Remote>, headers: HeaderMap, body: Bytes
         };
         if command.action == "navigate" {
             steer(&command)
+        } else if command.action == "act" {
+            act(&command, &inner.screen)
         } else {
             inner
                 .playing
@@ -719,6 +766,13 @@ pub(super) async fn remote_playing(
     playing: Option<Playing>,
 ) -> Result<()> {
     remote.lock().playing = playing;
+    Ok(())
+}
+
+/// What the current screen offers, whenever it changes.
+#[tauri::command]
+pub(super) async fn remote_screen(remote: State<'_, Remote>, screen: Screen) -> Result<()> {
+    remote.lock().screen = screen.trim();
     Ok(())
 }
 
@@ -939,6 +993,27 @@ mod tests {
                     value: None
                 }
             ]
+        );
+
+        // The main actions of the screen, by position.
+        let act = |n: &str| format!(r#"{{"action":"act","value":{n}}}"#);
+        assert_eq!(send(address, "/command", key, &act("0")).await.0, 409);
+        remote.lock().screen = Screen {
+            actions: vec!["Reproducir".into(), "x".repeat(100)],
+        }
+        .trim();
+        assert_eq!(remote.lock().screen.actions[1].len(), LABEL);
+        let (_, body) = ask(address, &state, "").await;
+        assert!(body.contains(r#""actions":["Reproducir","#));
+        assert_eq!(send(address, "/command", key, &act("1")).await.0, 204);
+        assert_eq!(send(address, "/command", key, &act("2")).await.0, 409);
+        assert_eq!(send(address, "/command", key, &act("0.5")).await.0, 400);
+        assert_eq!(
+            seen.lock().unwrap().pop(),
+            Some(Notice::Command {
+                action: "act",
+                value: Some(1.)
+            })
         );
 
         // With nothing playing the phone still moves around the screens.

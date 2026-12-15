@@ -340,6 +340,19 @@ input[type='range'] {
   font-size: 13px;
   text-align: center;
 }
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.actions[hidden] {
+  display: none;
+}
+.actions button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .keys {
   display: grid;
   grid-template-columns: 1fr 1fr;

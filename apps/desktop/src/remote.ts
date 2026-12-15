@@ -38,7 +38,8 @@ export interface RemoteCommand {
     | 'fullscreen'
     | 'source'
     | 'audio'
-    | 'subtitles';
+    | 'subtitles'
+    | 'act';
   value: number | null;
 }
 /** What the phone shows. */
@@ -90,6 +91,22 @@ function subscribe(notify: () => void) {
   };
 }
 export const useRemoteStatus = () => useSyncExternalStore(subscribe, () => status);
+
+/**
+ * The main actions of what is on screen, such as Play on a title page: controls marked with
+ * `data-remote-action`, in the open dialog if there is one. The phone shows them as buttons.
+ */
+export function mainActions() {
+  const dialogs = document.querySelectorAll<HTMLDialogElement>('dialog[open]');
+  const scope: ParentNode = dialogs[dialogs.length - 1] ?? document;
+  return [...scope.querySelectorAll<HTMLElement>('[data-remote-action]')]
+    .filter((e) => !e.matches(':disabled') && !e.closest('[hidden], [inert], [aria-hidden="true"]'))
+    .slice(0, 4);
+}
+const actionLabel = (e: HTMLElement) =>
+  ([e.dataset.remoteAction, e.getAttribute('aria-label'), e.textContent].find(Boolean) ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 let obey: ((command: RemoteCommand) => void) | null = null;
 /** Receive the commands while a player is open. */
@@ -177,7 +194,11 @@ export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, gene
     void listen<Notice>('remote', ({ payload }) => {
       if (payload.type === 'command') {
         const name = presses[payload.value ?? -1];
-        if (payload.action !== 'navigate') obey?.(payload);
+        if (payload.action === 'act') {
+          const target = mainActions()[payload.value ?? -1];
+          target?.focus({ preventScroll: true });
+          target?.click();
+        } else if (payload.action !== 'navigate') obey?.(payload);
         else if (name) press(name, !!obey);
       } else if (payload.type === 'browse') {
         void browse(payload)
@@ -192,10 +213,37 @@ export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, gene
       })
       .catch(() => undefined);
     refresh();
+    // Tell the phone the main actions of the screen whenever they change.
+    let sent = '';
+    let timer = 0;
+    const report = () => {
+      const screen = { actions: mainActions().map(actionLabel) };
+      const text = JSON.stringify(screen);
+      if (text === sent || !alive) return;
+      sent = text;
+      void invoke('remote_screen', { screen }).catch(() => undefined);
+    };
+    const observer = new MutationObserver(() => {
+      if (timer) return;
+      timer = window.setTimeout(() => {
+        timer = 0;
+        report();
+      }, 150);
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['disabled', 'hidden', 'inert', 'aria-hidden', 'open', 'data-remote-action'],
+    });
+    report();
     return () => {
       alive = false;
       choices.clear();
       stop?.();
+      observer.disconnect();
+      clearTimeout(timer);
     };
   }, [generation, safe]);
 }

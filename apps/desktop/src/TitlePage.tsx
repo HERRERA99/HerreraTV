@@ -339,6 +339,7 @@ export function TitlePage({
             {next && (
               <button
                 className="primary"
+                data-remote-action=""
                 onClick={() => {
                   play(next);
                 }}
@@ -367,6 +368,7 @@ export function TitlePage({
             </SaveList>{' '}
             {m.trailer && (
               <button
+                data-remote-action=""
                 onClick={() => {
                   watchTrailer(true);
                 }}
@@ -380,6 +382,7 @@ export function TitlePage({
                 className="round"
                 title="Desde el principio"
                 aria-label="Desde el principio"
+                data-remote-action=""
                 onClick={() => {
                   play(next, true);
                 }}
