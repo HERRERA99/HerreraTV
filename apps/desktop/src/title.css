@@ -359,20 +359,20 @@
   font-size: 14px;
   font-weight: 500;
 }
-.gallery > div {
+.gallery .images {
   display: flex;
   gap: 12px;
   overflow-x: auto;
   scrollbar-width: thin;
   padding: 4px 4px 12px;
 }
-.gallery > div button {
+.gallery .images button {
   flex: 0 0 clamp(210px, 21vw, 420px);
   aspect-ratio: 16/9;
   padding: 0;
   overflow: hidden;
 }
-.gallery > div img {
+.gallery .images img {
   width: 100%;
   height: 100%;
   object-fit: cover;

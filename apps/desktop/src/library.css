@@ -35,7 +35,6 @@ nav button:nth-child(6) {
 nav button[aria-current] {
   color: white;
   background: #2c1115;
-  box-shadow: inset 3px 0 var(--accent);
 }
 nav button[aria-current] svg {
   color: #ff3340;

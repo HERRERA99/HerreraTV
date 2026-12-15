@@ -20,6 +20,7 @@ import { previewSize, type Shelf } from './discovery';
 import { Flag, Flags } from './Flags';
 import { current, elapsed, useNow, useOnAir } from './guide';
 import { day, decimal, quality, remaining } from './labels';
+import { Reaction } from './Presence';
 
 interface Actions {
   account: number;
@@ -401,7 +402,10 @@ export function Billboard({
             save(item);
           }}
         >
-          {item.favorite ? <Check size={18} /> : <Plus size={18} />}Mi lista
+          <Reaction key={key} on={item.favorite}>
+            {item.favorite ? <Check size={18} /> : <Plus size={18} />}
+          </Reaction>
+          Mi lista
         </button>
         {!more && item.kind !== 'live' && (
           <button

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { emit } from '@tauri-apps/api/event';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { App } from './App';
 import {
@@ -15,6 +16,7 @@ import { trackName } from './labels';
 import { forgetLinks } from './links';
 import { codes, normalize, placeName } from './languages';
 import { prefer } from './preferences';
+import { setRemote, type RemoteStatus } from './remote';
 import { diagnose, type Status } from './stream';
 
 const entry = (value: Partial<Entry>): Entry => ({
@@ -1098,5 +1100,315 @@ describe('Guide', () => {
       /La corrección está guardada\. No se pudo contactar/,
     );
     expect(screen.getByRole('dialog')).toBeVisible();
+  });
+});
+
+/** Answer the question of the system about movement. Without it nothing moves. */
+const motion = (reduced: boolean) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
+};
+
+describe('Startup', () => {
+  beforeEach(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="startup"></div>');
+  });
+  afterEach(() => {
+    document.getElementById('startup')?.remove();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['with motion', false],
+    ['with reduced motion', true],
+  ])('opens the first screen without waiting for the mark, %s', async (_, reduced) => {
+    motion(reduced);
+    render(<App />);
+    const home = await screen.findByRole('button', { name: 'Inicio' });
+    // Keys reach the first screen while the mark is still fading.
+    expect(document.getElementById('startup')?.className).toBe(reduced ? undefined : 'done');
+    home.focus();
+    expect(home).toHaveFocus();
+    await waitFor(() => {
+      expect(document.getElementById('startup')).toBeNull();
+    });
+    expect(home).toHaveFocus();
+  });
+
+  it('explains a slow start and opens as soon as it can', async () => {
+    vi.useFakeTimers();
+    let ready: ((list: Account[]) => void) | undefined;
+    serve((command) =>
+      command === 'accounts'
+        ? new Promise<Account[]>((done) => {
+            ready = done;
+          })
+        : undefined,
+    );
+    render(<App />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Abriendo tu biblioteca');
+    act(() => {
+      vi.advanceTimersByTime(9000);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('más de lo normal');
+    vi.useRealTimers();
+    ready?.(accounts);
+    expect(await screen.findByRole('navigation')).toBeInTheDocument();
+  });
+
+  it('opens on a second try after the library fails', async () => {
+    let broken = true;
+    serve((command) =>
+      // Rust commands reject with stable codes instead of Error objects.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      command === 'accounts' && broken ? Promise.reject('database') : undefined,
+    );
+    render(<App />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('biblioteca local');
+    const retry = screen.getByRole('button', { name: 'Reintentar' });
+    expect(retry).toHaveFocus();
+    expect(document.getElementById('startup')).not.toBeNull();
+    broken = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole('navigation')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe.each([
+  ['with motion', false],
+  ['with reduced motion', true],
+])('Panels and actions %s', (_, reduced) => {
+  beforeEach(() => {
+    motion(reduced);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('gives the focus back as soon as a player panel closes', async () => {
+    render(<App />);
+    await card('Abismo');
+    fireEvent.click(screen.getByText(/Continuar ·/));
+    await screen.findByText('09:00');
+    const tool = screen.getByLabelText('Audio y subtítulos (C)');
+    tool.focus();
+    fireEvent.click(tool);
+    const panel = screen.getByRole('region', { name: 'Audio y subtítulos' });
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(panel).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(tool).toHaveFocus();
+    // It may still be leaving, but it no longer takes part in anything.
+    if (reduced) expect(panel).not.toBeInTheDocument();
+    else expect(panel.closest('[inert]')).not.toBeNull();
+    await waitFor(() => {
+      expect(panel).not.toBeInTheDocument();
+    });
+    expect(tool).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Reproductor' })).toBeVisible();
+  });
+
+  it('saves a title without losing the focus', async () => {
+    let favorite = false;
+    serve((command, args) => {
+      if (command === 'browse' && listing(args).kind === 'movie')
+        return { items: [entry({ favorite })], total: 1, categories: [] };
+      if (command === 'title_info')
+        return { item: entry({ favorite, enriched: true }), episodes: [] };
+      if (command === 'favorite') favorite = Boolean(args.value);
+      return undefined;
+    });
+    render(<App />);
+    await card('Abismo');
+    const page = within(await screen.findByRole('main', { name: 'Abismo' }));
+    const save = await page.findByRole('button', { name: 'Mi lista' });
+    expect(save.querySelector('.reaction')).not.toHaveClass('on');
+    save.focus();
+    fireEvent.click(save);
+    expect(save).toBeEnabled();
+    await waitFor(() => {
+      expect(save).toHaveAttribute('aria-pressed', 'true');
+    });
+    expect(save).toHaveFocus();
+    expect(save.querySelector('.reaction')).toHaveClass('on');
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(save.querySelector('.reaction')).toHaveClass('off');
+    });
+    expect(called('favorite').map((a) => a.value)).toEqual([true, false]);
+  });
+
+  it('plays a trailer outside the history and returns to the title', async () => {
+    const film = entry({ enriched: true, metadata: { trailer: 'aqz-KE-bpKQ' } });
+    serve((command, args) => {
+      if (command === 'browse' && listing(args).kind === 'movie')
+        return { items: [film], total: 1, categories: [] };
+      return command === 'title_info' ? { item: film, episodes: [] } : undefined;
+    });
+    render(<App />);
+    await card('Abismo');
+    const open = await screen.findByRole('button', { name: 'Tráiler' });
+    const launch = async () => {
+      open.focus();
+      fireEvent.click(open);
+      const dialog = await screen.findByRole('dialog', { name: 'Tráiler de Abismo' });
+      const frame = within(dialog).getByTitle<HTMLIFrameElement>(/Vídeo del tráiler/);
+      const say = (event: string, info: unknown, origin = 'https://www.youtube-nocookie.com') =>
+        fireEvent(
+          window,
+          new MessageEvent('message', {
+            origin,
+            source: frame.contentWindow,
+            data: JSON.stringify({ event, info }),
+          }),
+        );
+      return { dialog: within(dialog), frame, say };
+    };
+    const first = await launch();
+    let { dialog, say } = first;
+    expect(new URL(first.frame.src)).toMatchObject({
+      origin: 'https://www.youtube-nocookie.com',
+      pathname: '/embed/aqz-KE-bpKQ',
+    });
+    expect(dialog.getByRole('button', { name: 'Reproducir tráiler' })).toHaveFocus();
+    say('onReady', null);
+    say('infoDelivery', { playerState: 1, currentTime: 3 });
+    expect(dialog.getByRole('button', { name: 'Pausar tráiler' })).toHaveFocus();
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    expect(open).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    ({ dialog, say } = await launch());
+    say('onError', 100, 'https://evil.example');
+    expect(dialog.queryByRole('alert')).toBeNull();
+    say('onError', 100);
+    expect(dialog.getByRole('alert')).toHaveTextContent('ya no existe');
+    expect(dialog.queryByTitle(/Vídeo del tráiler/)).toBeNull();
+    const browser = dialog.getByRole('button', { name: 'Abrir en YouTube' });
+    expect(browser).toHaveFocus();
+    fireEvent.click(browser);
+    expect(open).toHaveFocus();
+    expect(called('open_link')).toEqual([{ id: 0, kind: 'movie', media: '1', site: 'trailer' }]);
+    expect([...called('play'), ...called('progress'), ...called('watched')]).toEqual([]);
+
+    vi.useFakeTimers();
+    try {
+      open.focus();
+      fireEvent.click(open);
+      const silent = within(screen.getByRole('dialog'));
+      fireEvent.load(silent.getByTitle(/Vídeo del tráiler/));
+      expect(silent.getByRole('status')).toHaveTextContent('Cargando tráiler');
+      act(() => {
+        vi.advanceTimersByTime(5100);
+      });
+      expect(silent.getByRole('alert')).toHaveTextContent('Revisa tu conexión');
+      const again = silent.getByRole('button', { name: 'Reintentar' });
+      expect(again).toHaveFocus();
+      fireEvent.click(again);
+      expect(silent.getByRole('status')).toHaveTextContent('Cargando tráiler');
+      expect(silent.getByRole('button', { name: 'Reproducir tráiler' })).toHaveFocus();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('Phone remote', () => {
+  const off: RemoteStatus = {
+    address: null,
+    networks: [{ address: '192.168.1.20', name: 'Wi-Fi' }],
+    code: null,
+    phones: [],
+  };
+  let remote: RemoteStatus;
+  const code = {
+    digits: '402913',
+    expires: Date.now() / 1000 + 120,
+    size: 21,
+    path: 'M0 0h1v1h-1z',
+  };
+  const answer = (command: string, args: Args) => {
+    if (command === 'remote_start') remote = { ...off, address: '192.168.1.20:8790', code };
+    else if (command === 'remote_stop') remote = off;
+    else if (command === 'remote_revoke')
+      remote = { ...remote, phones: remote.phones.filter((p) => p.id !== args.id) };
+    return /^remote_(status|start|stop|code|revoke)$/.test(command) ? remote : undefined;
+  };
+  beforeEach(() => {
+    remote = off;
+  });
+  afterEach(() => {
+    setRemote(null);
+  });
+
+  it('stays off until asked, shows the code and revokes a phone', async () => {
+    serve(answer);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+    const toggle = await screen.findByRole('switch', { name: /Usar un móvil como mando/ });
+    expect(toggle).not.toBeChecked();
+    expect(called('remote_start')).toEqual([]);
+    fireEvent.click(toggle);
+    expect(await screen.findByText('402913')).toBeVisible();
+    expect(screen.getByRole('img', { name: /Código QR/ })).toBeVisible();
+    expect(screen.getByText('http://192.168.1.20:8790')).toBeVisible();
+
+    remote = { ...remote, code: null, phones: [{ id: 3, name: 'iPhone', paired: 1 }] };
+    await act(() => emit('remote', { type: 'changed' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitar acceso a iPhone' }));
+    await waitFor(() => {
+      expect(screen.queryByText('iPhone')).toBeNull();
+    });
+    expect(called('remote_revoke')).toEqual([{ id: 3 }]);
+    expect(document.activeElement).toContainElement(
+      screen.getByRole('button', { name: 'Nuevo código' }),
+    );
+    toggle.focus();
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
+    expect(toggle).toHaveFocus();
+  });
+
+  it('obeys the phone like the keyboard and tells it what is playing', async () => {
+    remote = { ...off, address: '192.168.1.20:8790' };
+    serve((command, args) => {
+      if (command === 'browse' && listing(args).kind === 'live')
+        return { items: channels, total: 2, categories: [] };
+      return answer(command, args);
+    });
+    render(<App />);
+    await card('Uno');
+    const last = () => called('remote_playing').at(-1)?.playing;
+    await waitFor(() => {
+      expect(last()).toMatchObject({ title: 'Uno', state: 'playing', canNext: true });
+    });
+    const send = (action: string, value: number | null = null) =>
+      act(() => emit('remote', { type: 'command', action, value }));
+    await send('play');
+    await send('volume', 30);
+    await send('mute', 0);
+    await send('pause');
+    // Already playing and already audible, so two of them change nothing.
+    expect(actions()).toMatchObject([{ action: 'volume', value: 30 }, { action: 'pause' }]);
+    await send('next');
+    await waitFor(() => {
+      expect(called('play')[1]).toMatchObject({ request: { media: '2' } });
+    });
+    await waitFor(() => {
+      expect(last()).toMatchObject({ title: 'Dos', volume: 30, canNext: false, canBack: true });
+    });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(last()).toBeNull();
+    await send('pause');
+    expect(called('play')).toHaveLength(2);
   });
 });

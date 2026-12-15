@@ -5,6 +5,7 @@ import { badges, date, runtime } from './facts';
 import { Flags } from './Flags';
 import { decimal, remaining } from './labels';
 import { codes } from './languages';
+import { Reaction } from './Presence';
 
 interface Props {
   episodes: Entry[];
@@ -45,7 +46,9 @@ export function Episodes({ episodes, season, metadata, busy, select, play, mark 
                 mark(!complete);
               }}
             >
-              <Check size={16} />
+              <Reaction on={complete}>
+                <Check size={16} />
+              </Reaction>
               {complete ? 'Temporada vista' : 'Marcar temporada como vista'}
             </button>
           )}
@@ -125,7 +128,9 @@ export function Episodes({ episodes, season, metadata, busy, select, play, mark 
                 mark(!done, e);
               }}
             >
-              <Check size={17} />
+              <Reaction on={done}>
+                <Check size={17} />
+              </Reaction>
             </button>
           </div>
         );

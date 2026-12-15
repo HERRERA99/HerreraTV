@@ -2,9 +2,8 @@
 
 [Specification](SPECIFICATION.md) · [Feature status](FEATURES.md) · [Decisions](adr/README.md)
 
-Versions describe milestones, not release dates. Windows 11 is the only active product.
-The 0.2.0 test build covers milestones 0.1 to 0.6 and 0.8, except the guide grid, manual
-channel matching, hidden groups and the extended checks of PLY-01.
+Milestone numbers describe the original desktop plan. See the [feature status](FEATURES.md)
+for the exact coverage of the 0.2.0 test build. Windows 11 is the only active product.
 Ship each slice with keyboard access, Spanish and English copy, error handling and tests.
 
 | Milestone | What a user can do | Exit check |
@@ -21,12 +20,28 @@ Ship each slice with keyboard access, Spanish and English copy, error handling a
 | 0.9 · Validation | Install and upgrade a release candidate | Verify migrations, error recovery, accessibility and privacy |
 | 1.0 · Desktop | Use a stable Windows build | Publish installer, user guide, notices and reproducible test results |
 
-## After desktop 1.0
+## Planned desktop work
+
+Start with simultaneous sources and the unified catalog. The order below is proposed,
+with no assigned release versions. Each linked feature gets its own implementation PR.
+Before starting a feature, fill in its [feature card](features/_TEMPLATE.md) with the
+desktop IPC and acceptance tests. Update the tracker only when the feature is complete.
+
+| Area | Proposed sequence |
+|---|---|
+| Sources and catalog | [Multiple active sources](PLANNED-FEATURES.md#multiple-active-sources) → [Name cleanup](PLANNED-FEATURES.md#name-cleanup) → [Stremio add-ons](PLANNED-FEATURES.md#stremio-add-ons) |
+| Live TV | [Full programme guide](PLANNED-FEATURES.md#full-programme-guide) → [Timeshift](PLANNED-FEATURES.md#timeshift) → [Sports centre](PLANNED-FEATURES.md#sports-centre) |
+| Personal library | [Profiles](PLANNED-FEATURES.md#profiles-and-personal-experience) → [Hide spoilers](PLANNED-FEATURES.md#hide-spoilers) → [Custom lists](PLANNED-FEATURES.md#custom-lists) |
+| Discovery | [Integrated trailers](PLANNED-FEATURES.md#integrated-trailers) → [Release calendar](PLANNED-FEATURES.md#release-calendar) → [Sagas and collections](PLANNED-FEATURES.md#sagas-and-collections) |
+| Visual polish | [Animated startup](PLANNED-FEATURES.md#animated-startup) → [Microanimations](PLANNED-FEATURES.md#microanimations) |
+| Control from the sofa | [Phone remote](PLANNED-FEATURES.md#phone-remote) |
+
+## Platform plans after desktop 1.0
 
 1. Google TV / Android TV. Test playback, remote focus, source storage and setup on a real device.
 2. Android phones. Reuse Android playback with touch controls, portrait browsing and landscape video.
 
 Both clients fetch streams directly. A future TV setup screen may offer a temporary local
 form via QR or URL from a phone or PC. Validate secure pairing before sending credentials.
-Playback must survive turning the configuring device off. Sync, profiles and recording
-require separate proposals after these clients work.
+Playback must survive turning the configuring device off. Cross-device sync and recording
+require separate proposals.

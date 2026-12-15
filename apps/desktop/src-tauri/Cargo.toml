@@ -31,7 +31,9 @@ zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+if-addrs = "0.16"
 librqbit = { version = "9.1", default-features = false, features = ["rust-tls", "disable-upload"] }
+qrcode = { version = "0.15", default-features = false }
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "sync", "time"] }

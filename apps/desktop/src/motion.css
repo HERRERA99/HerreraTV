@@ -1,0 +1,167 @@
+/* Short answers to navigation and actions. They only change opacity and transform, and
+   nothing waits for them. Focus moves and keys work from the first frame. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes slide-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes save {
+  from {
+    transform: scale(0.55);
+  }
+  55% {
+    transform: scale(1.25);
+  }
+}
+@keyframes release {
+  from {
+    transform: scale(0.8);
+  }
+}
+
+/* Sections, title pages and the return from them. Children restart the animation when their
+   parent is shown again. */
+.shell > main > :not(.notice, .presence),
+.intro > :is(form, .choices) {
+  animation: enter 0.18s ease-out;
+}
+.notice,
+.confirm {
+  animation: appear 0.18s ease-out;
+}
+nav button {
+  position: relative;
+}
+nav button::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  transform: scaleY(0);
+  transition: transform 0.18s ease-out;
+}
+nav button[aria-current]::before {
+  transform: none;
+}
+
+/* Pressing and saving */
+button {
+  transition:
+    background 0.16s,
+    color 0.16s,
+    transform 0.12s ease-out;
+}
+button:active:not(:disabled, .card, .lightbox, .tool) {
+  transform: scale(0.975);
+}
+.reaction {
+  display: inline-grid;
+  place-items: center;
+}
+.reaction.on {
+  animation: save 0.26s ease-out;
+}
+.reaction.off {
+  animation: release 0.16s ease-out;
+}
+
+/* Panels. `Presence` keeps them this long after closing. */
+.presence {
+  display: contents;
+}
+.lightbox {
+  animation: appear 0.16s ease-out;
+}
+.presence[inert] > :is(.panel, .stats) {
+  animation: leave 0.14s ease-in forwards;
+}
+.presence[inert] > .panel.drawer {
+  animation-name: slide-out;
+}
+.presence[inert] > .lightbox {
+  animation: fade-out 0.14s ease-in forwards;
+}
+/* The browser gives the focus back when a dialog closes, while it is still fading. */
+dialog {
+  opacity: 0;
+  transform: translateY(10px) scale(0.985);
+  transition:
+    opacity 0.14s ease-out,
+    transform 0.14s ease-out,
+    display 0.14s allow-discrete,
+    overlay 0.14s allow-discrete;
+}
+dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity 0.14s ease-out,
+    display 0.14s allow-discrete,
+    overlay 0.14s allow-discrete;
+}
+dialog[open],
+dialog[open]::backdrop {
+  opacity: 1;
+  transform: none;
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    transition: none !important;
+  }
+  .shell > main > *,
+  .intro > *,
+  .notice,
+  .confirm,
+  .reaction,
+  .lightbox,
+  .panel,
+  .stats {
+    animation: none !important;
+  }
+  button:active:not(:disabled, .card, .lightbox),
+  .tool:is(:hover, :active):not(:disabled),
+  .card:is(:hover, :focus-visible) .poster {
+    transform: none;
+  }
+  /* Progress stays visible without turning. */
+  .spin,
+  .ring {
+    animation: breathe 1.8s ease-in-out infinite;
+  }
+}

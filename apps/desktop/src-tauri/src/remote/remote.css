@@ -1,0 +1,221 @@
+:root {
+  color-scheme: dark;
+  font:
+    17px system-ui,
+    sans-serif;
+  background: #090909;
+  color: #fafafa;
+  -webkit-tap-highlight-color: transparent;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  max-width: 520px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom));
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header img {
+  width: 32px;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  flex: 1;
+  font-size: 20px;
+  letter-spacing: -0.05em;
+}
+h1 span {
+  color: #f31224;
+}
+p,
+small,
+label {
+  color: #b6b6b6;
+  line-height: 1.5;
+}
+#link {
+  font-size: 14px;
+  color: #ffc46b;
+}
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+}
+#controls {
+  justify-content: flex-end;
+  gap: 30px;
+  touch-action: manipulation;
+}
+h2 {
+  font-size: 27px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.now {
+  margin: auto 0;
+}
+.now h2 {
+  margin: 6px 0 10px;
+}
+form {
+  display: grid;
+  gap: 12px;
+}
+#code {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #ffffff38;
+  border-radius: 12px;
+  background: #181818;
+  color: inherit;
+  font:
+    600 30px ui-monospace,
+    monospace;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+[role='alert'] {
+  min-height: 1.5em;
+  color: #ffaca7;
+}
+button {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border: 0;
+  border-radius: 14px;
+  background: #ffffff17;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.1s;
+}
+button.main {
+  background: #c9091b;
+}
+button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+button:disabled,
+input:disabled {
+  opacity: 0.35;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+}
+.buttons button {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+}
+.buttons button b {
+  position: absolute;
+  font-size: 10px;
+}
+.buttons #toggle {
+  width: 100px;
+  height: 100px;
+}
+#toggle svg {
+  width: 44px;
+  height: 44px;
+  fill: currentColor;
+  stroke: none;
+}
+#toggle.paused .pause,
+#toggle:not(.paused) .play,
+#mute.off .waves,
+#mute:not(.off) .cross {
+  display: none;
+}
+.steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.volume button {
+  flex-shrink: 0;
+  width: 56px;
+  border-radius: 50%;
+}
+output {
+  min-width: 2.2em;
+  text-align: right;
+}
+output,
+#timeline div {
+  color: #d2d2d5;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#timeline div {
+  display: flex;
+  justify-content: space-between;
+}
+input[type='range'] {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #f31224;
+}
+@media (max-height: 560px) {
+  #controls {
+    gap: 14px;
+  }
+  .buttons button,
+  .buttons #toggle {
+    width: 64px;
+    height: 64px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
+    background: #ffffff40;
+  }
+}

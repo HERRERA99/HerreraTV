@@ -23,11 +23,13 @@ import {
   type Listing,
 } from './api';
 import { Browse, type Seed } from './Browse';
+import { useRemoteLink } from './remote';
 import { TitlePage } from './TitlePage';
 import { Channels } from './Channels';
 import { Guide } from './GuideGrid';
 import { Brand } from './Welcome';
 import { Player, type Queue } from './Player';
+import { Presence } from './Presence';
 import { SourcePicker } from './Streams';
 
 const sections = { home: 'Inicio', guide: 'Guía', ...types, settings: 'Ajustes' };
@@ -65,7 +67,10 @@ export function Library({ account, settings, offer, generation, notice, dismiss 
   const [asking, ask] = useState<Queue | null>(null);
   const main = useRef<HTMLElement>(null);
   const opening = useRef(false);
+  // What had the focus before choosing a source and playing.
+  const launcher = useRef<HTMLElement | null>(null);
   const id = account.id;
+  useRemoteLink();
   const origin = useRef<{ button: HTMLElement | null; scroll: number } | null>(null);
   function visit(item: Entry) {
     if (!detail)
@@ -85,6 +90,12 @@ export function Library({ account, settings, offer, generation, notice, dismiss 
       origin.current = null;
     }
   }, [detail]);
+  const busy = !!playing || !!asking;
+  useLayoutEffect(() => {
+    if (busy) return;
+    if (document.activeElement === document.body) launcher.current?.focus({ preventScroll: true });
+    launcher.current = null;
+  }, [busy]);
   useEffect(() => {
     if (!detail || playing) return;
     const key = (event: KeyboardEvent) => {
@@ -112,6 +123,7 @@ export function Library({ account, settings, offer, generation, notice, dismiss 
   const choosable = (item: Entry) =>
     item.kind !== 'live' && (item.sources > 1 || !!account.streamAddons?.length);
   function launch(queue: Queue) {
+    if (document.activeElement instanceof HTMLElement) launcher.current = document.activeElement;
     if (choosable(queue.item)) ask(queue);
     else play(queue);
   }
@@ -239,22 +251,24 @@ export function Library({ account, settings, offer, generation, notice, dismiss 
         </main>
         {offer}
       </div>
-      {asking && (
-        <SourcePicker
-          account={account}
-          item={asking.item}
-          start={asking.start}
-          close={() => {
-            ask(null);
-          }}
-          play={(item) => {
-            // Keep the choice in the queue, for coming back to this episode.
-            const items = asking.items.map((e, i) => (i === asking.index ? item : e));
-            ask(null);
-            play({ ...asking, item, items });
-          }}
-        />
-      )}
+      <Presence>
+        {asking && (
+          <SourcePicker
+            account={account}
+            item={asking.item}
+            start={asking.start}
+            close={() => {
+              ask(null);
+            }}
+            play={(item) => {
+              // Keep the choice in the queue, for coming back to this episode.
+              const items = asking.items.map((e, i) => (i === asking.index ? item : e));
+              ask(null);
+              play({ ...asking, item, items });
+            }}
+          />
+        )}
+      </Presence>
       {playing && (
         <Player
           account={id}

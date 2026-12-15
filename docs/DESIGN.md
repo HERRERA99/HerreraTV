@@ -38,6 +38,13 @@ Flags are SVG files, because Windows does not draw flag emoji. Always pair them 
 language name, visible or as a tooltip. A flag stands for a language in movies and series and
 for a country in channels. Basque, Catalan and Galician have their own.
 
+The [startup animation](features/SYS-13-startup.md) uses the HerreraTV mark while the app
+initializes and hands off as soon as the first screen is usable.
+[Microanimations](features/SYS-12-microanimations.md) reinforce navigation and feedback while
+preserving focus, reading order and response times. Both follow the system's reduced-motion
+preference. Move only `opacity` and `transform`, stay under 0.3 s and keep the rules in
+`motion.css`, which loads last.
+
 ## Regenerate Windows assets
 
 From the repository root in PowerShell after editing the master:

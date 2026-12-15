@@ -105,7 +105,7 @@ pub(crate) async fn addon_choices(
     media: String,
     video: String,
 ) -> Result<Vec<Choice>> {
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         // Non-IMDb catalogs can use their own identifiers. Resolve them locally,
         // never treating an IPTV URL or playlist key as an add-on video ID.
@@ -179,7 +179,7 @@ pub(crate) async fn check_link(
     if !matches!(kind.as_str(), "movie" | "episode") {
         return Err("invalid");
     }
-    let db = state.store()?;
+    let db = state.store().await?;
     background(move || {
         if let Some(key) = stream {
             let (_, location) = resolve(key, &kind, &media, &db.addons("stream")?)?;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { preferences } from './preferences';
+import type { RemotePlaying, RemoteStatus } from './remote';
 
 export type SourceKind = 'xtream' | 'url' | 'file' | 'stremio';
 export interface AddonInfo {
@@ -257,6 +258,8 @@ const messages: Record<string, string> = {
   update_copies: 'Cierra las demás ventanas de HerreraTV antes de actualizar.',
   update_blocked:
     'Windows no ha permitido abrir el instalador. Descarga la versión nueva desde GitHub.',
+  no_network: 'Este equipo no está conectado a una red local.',
+  remote: 'No se ha podido abrir el puerto del mando en esa red.',
 };
 export function message(error: unknown) {
   return typeof error === 'string' && Object.hasOwn(messages, error)
@@ -403,4 +406,10 @@ export const api = {
     }),
   openLink: (id: number, e: Entry, site: 'imdb' | 'tmdb' | 'trailer') =>
     invoke<null>('open_link', { id, kind: e.kind, media: e.id, site }),
+  remoteStatus: () => invoke<RemoteStatus | null>('remote_status'),
+  remoteStart: (address?: string) => invoke<RemoteStatus>('remote_start', { address }),
+  remoteStop: () => invoke<RemoteStatus>('remote_stop'),
+  remoteCode: () => invoke<RemoteStatus>('remote_code'),
+  remoteRevoke: (id: number) => invoke<RemoteStatus>('remote_revoke', { id }),
+  remotePlaying: (playing: RemotePlaying | null) => invoke<null>('remote_playing', { playing }),
 };

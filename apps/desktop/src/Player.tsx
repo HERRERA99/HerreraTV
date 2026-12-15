@@ -53,6 +53,8 @@ import { useSchedule } from './guide';
 import { reportFailure } from './links';
 import { Airing, Schedule, SourceList } from './LivePanels';
 import { preferences } from './preferences';
+import { Presence, Reaction } from './Presence';
+import { onCommand, useRemoteStatus, type RemoteCommand, type RemotePlaying } from './remote';
 import { diagnose, switched, type Status } from './stream';
 import { HealthIcon, StreamStats, type Reading } from './StreamStats';
 import './player.css';
@@ -111,6 +113,13 @@ export function Player({ account, queue, close, choosable, choose }: Props) {
     remember(current);
     advance(next);
   }
+  const remote = !!useRemoteStatus()?.address;
+  useEffect(() => {
+    if (!remote) return;
+    return () => {
+      void api.remotePlaying(null).catch(() => undefined);
+    };
+  }, [remote]);
   return (
     <Playback
       key={JSON.stringify([current.item.kind, current.item.id, attempt])}
@@ -548,6 +557,42 @@ function Playback({
   const heading = item.kind === 'episode' ? (item.series ?? item.title) : item.title;
   const caption =
     item.kind === 'episode' ? episodeLabel(item) : (schedule.live?.title ?? item.category);
+
+  const obey = useEffectEvent(({ action: name, value }: RemoteCommand) => {
+    if (name === 'play' && paused) togglePause();
+    else if (name === 'pause' && playing) togglePause();
+    else if (name === 'mute' && muted !== (value === 1)) toggleMute();
+    else if (name === 'volume') adjust(value ?? volume);
+    else if (name === 'seek') seek(value ?? position);
+    else if (name === 'jump') jump(value ?? 0);
+    else if (name === 'next' && canNext) void step(1);
+    else if (name === 'previous' && canBack) void step(-1);
+  });
+  useEffect(
+    () =>
+      onCommand((command) => {
+        obey(command);
+      }),
+    [],
+  );
+  // A second of precision is enough for the phone and avoids a message per poll.
+  const remote = !!useRemoteStatus()?.address;
+  const shared = JSON.stringify({
+    title: heading,
+    caption,
+    live,
+    state: error ? 'error' : (status?.state ?? 'loading'),
+    position: Math.floor(position),
+    duration: Math.floor(duration),
+    volume,
+    muted,
+    canSeek,
+    canNext,
+    canBack,
+  } satisfies RemotePlaying);
+  useEffect(() => {
+    if (remote) void api.remotePlaying(JSON.parse(shared) as RemotePlaying).catch(() => undefined);
+  }, [remote, shared]);
   const percent = (n: number) => String(duration ? Math.min(100, (n * 100) / duration) : 0) + '%';
   const level = muted ? 0 : volume;
   return (
@@ -633,7 +678,9 @@ function Playback({
           active={favorite}
           onClick={() => void save()}
         >
-          <Bookmark fill={favorite ? 'currentColor' : 'none'} />
+          <Reaction on={favorite}>
+            <Bookmark fill={favorite ? 'currentColor' : 'none'} />
+          </Reaction>
         </Tool>
       </header>
 
@@ -680,99 +727,99 @@ function Playback({
         </div>
       )}
 
-      {metrics && status && !finished && (
-        <StreamStats
-          status={status}
-          readings={readings}
-          health={health}
-          text={condition}
-          live={live}
-          source={source?.label}
-          close={toggleStats}
-        />
-      )}
+      <Presence>
+        {metrics && status && !finished && (
+          <StreamStats
+            status={status}
+            readings={readings}
+            health={health}
+            text={condition}
+            live={live}
+            source={source?.label}
+            close={toggleStats}
+          />
+        )}
+      </Presence>
 
-      {panel === 'sources' && (
-        <SourceList
-          sources={sources}
-          selected={status?.source ?? 0}
-          choose={choose}
-          auto={(value) => {
-            action('auto', Number(value));
-          }}
-        />
-      )}
-      {panel === 'schedule' && (
-        <Schedule
-          list={schedule.list}
-          now={schedule.now}
-          close={() => {
-            setPanel(null);
-          }}
-        />
-      )}
-      {panel === 'tracks' && (
-        <Tracks tracks={status?.tracks ?? []} select={action} changed={update} />
-      )}
-      {panel === 'settings' && (
-        <section className="panel popover" aria-label="Ajustes de reproducción">
-          {!live && (
-            <div>
-              <h3>Velocidad</h3>
-              {speeds.map((speed) => (
-                <Option
-                  key={speed}
-                  selected={status?.speed === speed}
-                  onClick={() => {
-                    update((s) => s && { ...s, speed });
-                    action('speed', speed);
-                  }}
-                >
-                  {speed === 1 ? 'Normal' : String(speed).replace('.', ',') + '×'}
-                </Option>
-              ))}
-            </div>
-          )}
-          <div>
-            <h3>Imagen</h3>
-            <Option
-              selected={!status?.fill}
-              onClick={() => {
-                setFill(false);
-              }}
-            >
-              Original
-            </Option>
-            <Option
-              selected={!!status?.fill}
-              onClick={() => {
-                setFill(true);
-              }}
-            >
-              Llenar pantalla
-            </Option>
-            {!!status?.height && (
-              <p>
-                <Info size={15} />
-                {status.width} × {status.height}
-              </p>
+      <Presence>
+        {panel === 'sources' ? (
+          <SourceList
+            sources={sources}
+            selected={status?.source ?? 0}
+            choose={choose}
+            auto={(value) => {
+              action('auto', Number(value));
+            }}
+          />
+        ) : panel === 'schedule' ? (
+          <Schedule
+            list={schedule.list}
+            now={schedule.now}
+            close={() => {
+              setPanel(null);
+            }}
+          />
+        ) : panel === 'tracks' ? (
+          <Tracks tracks={status?.tracks ?? []} select={action} changed={update} />
+        ) : panel === 'settings' ? (
+          <section className="panel popover" aria-label="Ajustes de reproducción">
+            {!live && (
+              <div>
+                <h3>Velocidad</h3>
+                {speeds.map((speed) => (
+                  <Option
+                    key={speed}
+                    selected={status?.speed === speed}
+                    onClick={() => {
+                      update((s) => s && { ...s, speed });
+                      action('speed', speed);
+                    }}
+                  >
+                    {speed === 1 ? 'Normal' : String(speed).replace('.', ',') + '×'}
+                  </Option>
+                ))}
+              </div>
             )}
-          </div>
-        </section>
-      )}
-      {panel === 'queue' && (
-        <QueuePanel
-          account={account}
-          listing={listing}
-          title={live ? (listing?.category ?? '') || 'Canales' : (item.series ?? 'Episodios')}
-          items={items}
-          index={index}
-          select={select}
-          close={() => {
-            setPanel(null);
-          }}
-        />
-      )}
+            <div>
+              <h3>Imagen</h3>
+              <Option
+                selected={!status?.fill}
+                onClick={() => {
+                  setFill(false);
+                }}
+              >
+                Original
+              </Option>
+              <Option
+                selected={!!status?.fill}
+                onClick={() => {
+                  setFill(true);
+                }}
+              >
+                Llenar pantalla
+              </Option>
+              {!!status?.height && (
+                <p>
+                  <Info size={15} />
+                  {status.width} × {status.height}
+                </p>
+              )}
+            </div>
+          </section>
+        ) : panel === 'queue' ? (
+          <QueuePanel
+            account={account}
+            listing={listing}
+            title={live ? (listing?.category ?? '') || 'Canales' : (item.series ?? 'Episodios')}
+            items={items}
+            index={index}
+            select={select}
+            close={() => {
+              setPanel(null);
+            }}
+          />
+        ) : null}
+      </Presence>
 
       {!finished && (
         <footer className="bar">

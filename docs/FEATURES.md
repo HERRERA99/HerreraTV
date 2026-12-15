@@ -36,7 +36,7 @@ See [milestones](ROADMAP.md) for order and [product constraints](SPECIFICATION.m
 ## 0.4–0.5 · Guide and discovery
 
 - [x] EPG-01 · [XMLTV and provider guide data](features/EPG-01-guide.md)
-- [ ] EPG-03 · Channel mapping, grid and now/next · Automatic mapping, now/next and channel schedule done, grid and manual mapping pending
+- [x] EPG-03 · [Guide grid and manual channel matches](features/EPG-03-guide-grid.md)
 - [x] LIB-04 · Cross-catalog search
 - [ ] LIB-05 · [Filters, order](features/LIB-05-discovery.md) and category visibility · Filters and order done, hiding categories pending
 - [x] LIB-19 · [Local recommendations](features/LIB-05-discovery.md)
@@ -52,3 +52,20 @@ See [milestones](ROADMAP.md) for order and [product constraints](SPECIFICATION.m
 - [ ] SRC-12 · Stremio add-ons · Manifest preview, default catalog pages, metadata, direct streams and subtitles implemented. Real-provider verification pending.
 - [ ] SYS-08 · Sanitized diagnostics and regression testing
 - [ ] SYS-10 · Verified installer, upgrades, licensing and release guide
+- [ ] SYS-11 · [Releases and automatic updates](features/SYS-11-updates.md) · Implemented. The first release on GitHub is pending.
+
+## Planned desktop expansions
+
+The [planned features](PLANNED-FEATURES.md) describe the scope of each one.
+
+- [ ] [Timeshift](PLANNED-FEATURES.md#timeshift)
+- [ ] [Sports centre](PLANNED-FEATURES.md#sports-centre)
+- [ ] [Profiles and personal experience](PLANNED-FEATURES.md#profiles-and-personal-experience)
+- [ ] [Hide spoilers](PLANNED-FEATURES.md#hide-spoilers)
+- [ ] [Custom lists](PLANNED-FEATURES.md#custom-lists)
+- [x] LIB-22 · [Integrated trailers](features/LIB-22-trailers.md)
+- [ ] [Release calendar](PLANNED-FEATURES.md#release-calendar)
+- [ ] [Sagas and collections](PLANNED-FEATURES.md#sagas-and-collections)
+- [x] SYS-13 · [Animated startup](features/SYS-13-startup.md)
+- [x] SYS-12 · [Microanimations](features/SYS-12-microanimations.md)
+- [ ] PLY-13 · [Phone remote](features/PLY-13-phone-remote.md) · Implemented and checked with an emulated phone. Physical phone check pending.

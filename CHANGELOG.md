@@ -13,6 +13,10 @@ one by hand over them. The library, the accounts and the settings are kept.
 - Enable several sources together in Settings. Matching channels, movies, series and episodes share one library entry and viewing state. Each provider keeps its own playback variants.
 - Stremio add-ons. Review and install manifests, import movie and series catalogs and resolve metadata, direct HTTP(S) links and subtitles. Choose direct links or torrents from active add-ons for IPTV and Stremio titles, with optional Cinemeta matching and shared progress.
 - Choose where to play from in a single place. Pressing play on a movie or episode lists the versions of every account, playlist and add-on together, replacing **Fuentes** and **Otras versiones**. Each link shows whether it answers, its size and whether it is slow, and torrents show the seeds reported by the add-on. After a failure the player offers another source and the list remembers which one failed.
+- Use a phone as a remote. Turn on **Mando desde el móvil** in Settings and scan the QR code with a phone on the same network. It controls playback, volume, position and channels, and nothing else. Remove a phone or turn the remote off at any time. The connection is not encrypted.
+- Watch trailers inside the title page, with keyboard controls. They stay out of the history. A trailer that cannot play here opens in YouTube.
+- The HerreraTV mark appears from the first moment of a launch. A slow launch explains what it is doing, and a failed one can be retried without closing the window.
+- Short animations confirm navigation, saving and panels. The focus returns to where it was after closing a panel, and everything follows the reduced motion setting of Windows.
 
 ### Changed
 

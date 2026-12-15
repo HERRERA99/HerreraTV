@@ -5,6 +5,8 @@ mod catalog;
 #[cfg(windows)]
 mod player;
 #[cfg(windows)]
+mod remote;
+#[cfg(windows)]
 mod storage;
 #[cfg(windows)]
 mod torrent;
@@ -30,8 +32,14 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
             }
-            app.manage(catalog::Library::new(&data.join("library.sqlite3")));
+            app.manage(catalog::Library::new(data.join("library.sqlite3")));
             app.manage(update::Updates::new(app.handle(), &data));
+            app.manage(remote::Remote::new(app.handle().clone()));
+            // Start before the page asks, without holding the window.
+            let app = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = app.state::<catalog::Library>().store().await;
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -69,6 +77,12 @@ pub fn run() {
             catalog::progress,
             catalog::play,
             player::control,
+            remote::remote_status,
+            remote::remote_start,
+            remote::remote_stop,
+            remote::remote_code,
+            remote::remote_revoke,
+            remote::remote_playing,
             update::update_status,
             update::check_update,
             update::automatic_updates,
@@ -76,9 +90,11 @@ pub fn run() {
             update::open_releases
         ])
         .on_window_event(|window, event| {
-            use tauri::Manager;
             if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                use tauri::Manager;
                 player::stop();
+                window.state::<remote::Remote>().stop();
+                // Last, because it may install a version and end the process.
                 update::closing(window.app_handle());
             }
         });

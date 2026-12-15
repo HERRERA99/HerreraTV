@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { api, message, type Account } from './api';
 import { updateGuide } from './guide';
 import { forgetLinks } from './links';
+import { uncover } from './motion';
+import { Startup } from './Startup';
 import { Welcome } from './Welcome';
 import { Library } from './Library';
 import { Settings } from './Settings';
@@ -29,6 +31,11 @@ export function App() {
   const [generation, update] = useState(0);
   const updates = useUpdates();
   const offer = <UpdateNotice updates={updates} />;
+  const [attempt, retry] = useState(0);
+  const opened = accounts !== null;
+  useLayoutEffect(() => {
+    if (opened) uncover();
+  }, [opened]);
   async function toggle(a: Account) {
     wait(true);
     setError('');
@@ -90,7 +97,7 @@ export function App() {
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [attempt]);
   useEffect(() => {
     if (!accounts || busy) return;
     const controller = new AbortController();
@@ -126,23 +133,15 @@ export function App() {
   }
   if (!accounts)
     return (
-      <main className="loading">
-        {error ? (
-          <>
-            <div role="alert">{error}</div>
-            <button
-              onClick={() => {
-                location.reload();
-              }}
-            >
-              Reintentar
-            </button>
-          </>
-        ) : (
-          <i className="spin" />
-        )}
-        {offer}
-      </main>
+      <Startup
+        key={attempt}
+        error={error}
+        offer={offer}
+        retry={() => {
+          setError('');
+          retry(attempt + 1);
+        }}
+      />
     );
   const first = accounts[0];
   if (!first) return <Welcome saved={save} />;

@@ -30,6 +30,7 @@ on a fix and credit you in the release notes unless you prefer to stay anonymous
 - Tauri IPC permissions and untrusted data crossing into the WebView.
 - Playback URLs, redirects and unexpected local file access.
 - Parsing of untrusted playlists, XMLTV and Xtream responses.
+- The phone remote: pairing, revocation and anything a paired phone can reach beyond playback.
 - Storage of credentials (OS keychain) and anything leaking secrets into logs.
 - The update channel: signature checks, the release workflow and its signing key
   ([ADR-0009](docs/adr/0009-updates.md)).

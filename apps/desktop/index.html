@@ -4,10 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="../../assets/logo.svg" />
+    <link rel="stylesheet" href="/src/startup.css" />
     <title>HerreraTV</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Painted before any script runs. It never takes focus, keys or clicks. -->
+    <div id="startup" aria-hidden="true"><img alt="" src="../../assets/logo.svg" /></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

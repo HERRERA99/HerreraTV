@@ -35,6 +35,7 @@ responde = "responde"
 programas = "programas"
 procede = "procede"
 Programa = "Programa"
+controles = "controles"
 # Programmes of the synthetic provider
 Informativo = "Informativo"
 Sur = "Sur"
