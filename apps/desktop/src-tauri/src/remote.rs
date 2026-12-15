@@ -239,12 +239,12 @@ fn device(headers: &HeaderMap) -> &'static str {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub(super) struct Network {
-    address: Ipv4Addr,
+    pub(super) address: Ipv4Addr,
     name: String,
 }
 
 /// Addresses a phone could reach, the one with the default route first.
-fn networks() -> Vec<Network> {
+pub(super) fn networks() -> Vec<Network> {
     // Choosing a route sends nothing.
     let route = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
         .and_then(|s| s.connect((Ipv4Addr::new(192, 0, 2, 1), 9)).map(|()| s))

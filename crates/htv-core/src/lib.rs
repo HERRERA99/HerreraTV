@@ -2,6 +2,7 @@
 //! Domain model and local storage for HerreraTV: sources, playlist parsers, library, EPG
 //! and search. No UI, no network servers, no Windows-only code.
 
+pub mod dlna;
 pub mod guide;
 pub mod naming;
 pub mod sources;

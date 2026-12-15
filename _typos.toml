@@ -16,6 +16,8 @@ extend-exclude = [
 [default.extend-words]
 # Project-specific terms
 htv = "htv"
+# UPnP and the DLNA profile name field (DLNA.ORG_PN)
+Pn = "Pn"
 
 # Spanish interface copy
 manifiesto = "manifiesto"

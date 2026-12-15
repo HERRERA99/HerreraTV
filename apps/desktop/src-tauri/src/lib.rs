@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Desktop entry point. Provider secrets and native playback remain on the Rust side.
 #[cfg(windows)]
+mod cast;
+#[cfg(windows)]
 mod catalog;
 #[cfg(windows)]
 mod player;
@@ -35,6 +37,7 @@ pub fn run() {
             app.manage(catalog::Library::new(data.join("library.sqlite3")));
             app.manage(update::Updates::new(app.handle(), &data));
             app.manage(remote::Remote::new(app.handle().clone()));
+            app.manage(cast::Cast::new(app.handle().clone(), &data));
             // Start before the page asks, without holding the window.
             let app = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -86,6 +89,10 @@ pub fn run() {
             remote::remote_code,
             remote::remote_revoke,
             remote::remote_playing,
+            cast::cast_status,
+            cast::cast_start,
+            cast::cast_stop,
+            cast::cast_quality,
             update::update_status,
             update::check_update,
             update::automatic_updates,
@@ -97,6 +104,7 @@ pub fn run() {
                 use tauri::Manager;
                 player::stop();
                 window.state::<remote::Remote>().stop();
+                window.state::<cast::Cast>().stop();
                 // Last, because it may install a version and end the process.
                 update::closing(window.app_handle());
             }

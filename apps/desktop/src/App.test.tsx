@@ -1485,3 +1485,58 @@ it('keeps favorites and personal lists under one navigation entry', async () => 
   fireEvent.click(tabs.getByText('Favoritos'));
   expect(tabs.getByText(/Para el sábado/)).toBeVisible();
 });
+
+describe('TV server', () => {
+  const off = {
+    address: null,
+    networks: [{ address: '192.168.1.20', name: 'Wi-Fi' }],
+    name: 'HerreraTV (SALON)',
+    quality: 'high',
+    ffmpeg: true,
+    pipeline: null,
+    probing: false,
+    sound: null,
+    watching: 0,
+    failed: false,
+  };
+
+  it('announces itself only when asked and tells how to open it on the TV', async () => {
+    let cast: Record<string, unknown> = off;
+    serve((command, args) => {
+      if (command === 'cast_start') cast = { ...off, address: '192.168.1.20:8791' };
+      else if (command === 'cast_stop') cast = off;
+      else if (command === 'cast_quality') cast = { ...cast, quality: args.quality };
+      return command.startsWith('cast_') ? cast : undefined;
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+    const toggle = await screen.findByRole('switch', { name: /Ver esta pantalla en la TV/ });
+    expect(toggle).not.toBeChecked();
+    expect(called('cast_start')).toEqual([]);
+    fireEvent.click(toggle);
+    expect(await screen.findByText('Esperando a la TV…')).toBeVisible();
+    expect(screen.getByText('HerreraTV (SALON)')).toBeVisible();
+    expect(screen.getByText(/abre la app/)).toHaveTextContent('Multimedia');
+    fireEvent.change(screen.getByRole('combobox', { name: /Calidad/ }), {
+      target: { value: 'medium' },
+    });
+    await waitFor(() => {
+      expect(called('cast_quality')).toEqual([{ quality: 'medium' }]);
+    });
+    cast = { ...cast, watching: 1, pipeline: 'gpu' };
+    await act(() => emit('cast', null));
+    expect(await screen.findByText('La TV está viendo esta pantalla.')).toBeVisible();
+    expect(screen.getByText(/NVENC/)).toBeVisible();
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
+  });
+
+  it('says when FFmpeg is missing', async () => {
+    serve((command) => (command === 'cast_status' ? { ...off, ffmpeg: false } : undefined));
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+    expect(await screen.findByText(/Falta FFmpeg/)).toBeVisible();
+  });
+});
