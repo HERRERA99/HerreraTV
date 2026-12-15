@@ -340,6 +340,22 @@ input[type='range'] {
   font-size: 13px;
   text-align: center;
 }
+.typing {
+  display: grid;
+  gap: 6px;
+}
+.typing[hidden] {
+  display: none;
+}
+.typing input {
+  font: inherit;
+  font-size: 17px;
+  padding: 14px;
+  border: 1px solid #ffffff38;
+  border-radius: 12px;
+  background: #181818;
+  color: white;
+}
 .actions {
   display: grid;
   gap: 10px;

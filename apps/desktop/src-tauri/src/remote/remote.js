@@ -125,6 +125,52 @@ const states = {
   error: 'No se puede reproducir',
 };
 
+// The text field focused on the desktop, written from the phone keyboard as it changes.
+function typing() {
+  const field = desktop.field;
+  $('typing').hidden = !field;
+  if (!field) return;
+  $('typedLabel').textContent = field.label;
+  // Keep what the finger types until the desktop has it.
+  if (document.activeElement !== $('typed') && $('typed').value !== field.value)
+    $('typed').value = field.value;
+}
+
+// Send only the latest text, one request at a time, so the desktop never goes back.
+let typed = null;
+let writing = null;
+function write(text) {
+  typed = text;
+  writing ??= (async () => {
+    while (typed !== null) {
+      const next = typed;
+      typed = null;
+      try {
+        const response = await ask('/command', { action: 'text', text: next });
+        if (response.status === 401) {
+          forget('Este móvil ya no tiene acceso. Vincúlalo otra vez.');
+          typed = null;
+        }
+      } catch {
+        $('link').textContent = 'Sin conexión. Reintentando…';
+      }
+    }
+  })().finally(() => {
+    writing = null;
+  });
+  return writing;
+}
+
+$('typed').addEventListener('input', () => {
+  void write($('typed').value);
+});
+// The keyboard's Search key works as OK on the desktop, then the keyboard goes away.
+$('typing').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('typed').blur();
+  void write($('typed').value).then(() => send('navigate', 4));
+});
+
 // The main actions of the desktop screen, as buttons under the arrows.
 function actions() {
   const list = $('actions');
@@ -149,6 +195,7 @@ function actions() {
 
 function draw() {
   actions();
+  typing();
   const stopped = playing?.state === 'paused';
   $('padToggle').disabled = !['playing', 'paused'].includes(playing?.state);
   $('padToggle').classList.toggle('paused', stopped);

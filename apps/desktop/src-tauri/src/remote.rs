@@ -40,6 +40,8 @@ const BODY: usize = 512;
 /// Main actions of a screen the phone shows, and the longest label.
 const ACTIONS: usize = 4;
 const LABEL: usize = 48;
+/// The longest text the phone can write into a field of the desktop.
+const TEXT: usize = 200;
 
 /// What the page is playing, as far as a remote needs to know.
 #[derive(Clone, Serialize, Deserialize)]
@@ -76,6 +78,23 @@ pub(super) struct Screen {
     /// Labels of its main actions, such as «Reproducir», in the order the phone shows them.
     #[serde(default)]
     actions: Vec<String>,
+    /// The text field that has the focus, which the phone can write into.
+    #[serde(default)]
+    field: Option<Field>,
+}
+
+/// A text field of the desktop, such as the search box.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct Field {
+    label: String,
+    value: String,
+}
+
+/// Cut a text to its first `limit` characters.
+fn cut(text: &mut String, limit: usize) {
+    if let Some((end, _)) = text.char_indices().nth(limit) {
+        text.truncate(end);
+    }
 }
 
 impl Screen {
@@ -83,9 +102,11 @@ impl Screen {
     fn trim(mut self) -> Self {
         self.actions.truncate(ACTIONS);
         for label in &mut self.actions {
-            if let Some((cut, _)) = label.char_indices().nth(LABEL) {
-                label.truncate(cut);
-            }
+            cut(label, LABEL);
+        }
+        if let Some(field) = &mut self.field {
+            cut(&mut field.label, LABEL);
+            cut(&mut field.value, TEXT);
         }
         self
     }
@@ -103,6 +124,8 @@ pub(super) struct Choice {
 struct Command {
     action: String,
     value: Option<f64>,
+    #[serde(default)]
+    text: Option<String>,
 }
 
 /// Message to the page.
@@ -122,6 +145,8 @@ enum Notice {
         action: &'static str,
         value: Option<f64>,
     },
+    /// The whole text of the focused field, as the phone keyboard leaves it.
+    Text { text: String },
 }
 
 /// Accept only what the player offers right now.
@@ -199,6 +224,25 @@ fn act(command: &Command, screen: &Screen) -> std::result::Result<Notice, Status
         }
         _ => Err(StatusCode::BAD_REQUEST),
     }
+}
+
+/// Replace the text of the focused field.
+fn write(command: &Command, screen: &Screen) -> std::result::Result<Notice, StatusCode> {
+    let Some(text) = &command.text else {
+        return Err(StatusCode::BAD_REQUEST);
+    };
+    if text.chars().count() > TEXT {
+        return Err(StatusCode::PAYLOAD_TOO_LARGE);
+    }
+    if screen.field.is_none() {
+        return Err(StatusCode::CONFLICT);
+    }
+    // One line, as in the fields of the desktop.
+    let text = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    Ok(Notice::Text { text })
 }
 
 struct Code {
@@ -698,6 +742,8 @@ async fn command(Shared(remote): Shared<Remote>, headers: HeaderMap, body: Bytes
             steer(&command)
         } else if command.action == "act" {
             act(&command, &inner.screen)
+        } else if command.action == "text" {
+            write(&command, &inner.screen)
         } else {
             inner
                 .playing
@@ -842,7 +888,14 @@ mod tests {
     fn commands_follow_what_the_player_offers() {
         let ask = |action: &str, value, playing: &Playing| {
             let action = action.into();
-            check(&Command { action, value }, playing)
+            check(
+                &Command {
+                    action,
+                    value,
+                    text: None,
+                },
+                playing,
+            )
         };
         let film = film();
         assert!(ask("pause", None, &film).is_ok());
@@ -902,6 +955,7 @@ mod tests {
             steer(&Command {
                 action: "navigate".into(),
                 value,
+                text: None,
             })
         };
         for n in 0..=5 {
@@ -1000,6 +1054,7 @@ mod tests {
         assert_eq!(send(address, "/command", key, &act("0")).await.0, 409);
         remote.lock().screen = Screen {
             actions: vec!["Reproducir".into(), "x".repeat(100)],
+            field: None,
         }
         .trim();
         assert_eq!(remote.lock().screen.actions[1].len(), LABEL);
@@ -1015,6 +1070,27 @@ mod tests {
                 value: Some(1.)
             })
         );
+
+        // Typing into the focused field, with the whole text each time.
+        let text = |t: &str| serde_json::json!({ "action": "text", "text": t }).to_string();
+        assert_eq!(send(address, "/command", key, &text("ab")).await.0, 409);
+        remote.lock().screen.field = Some(Field {
+            label: "Buscar".into(),
+            value: String::new(),
+        });
+        let (_, body) = ask(address, &state, "").await;
+        assert!(body.contains(r#""field":{"label":"Buscar","value":""}"#));
+        assert_eq!(send(address, "/command", key, &text("año\n")).await.0, 204);
+        assert_eq!(
+            seen.lock().unwrap().pop(),
+            Some(Notice::Text {
+                text: "año ".into()
+            })
+        );
+        let long = "x".repeat(TEXT + 1);
+        assert_eq!(send(address, "/command", key, &text(&long)).await.0, 413);
+        let missing = r#"{"action":"text"}"#;
+        assert_eq!(send(address, "/command", key, missing).await.0, 400);
 
         // With nothing playing the phone still moves around the screens.
         remote.lock().playing = None;
