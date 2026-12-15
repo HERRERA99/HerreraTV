@@ -106,6 +106,18 @@ fn check(command: &Command, playing: &Playing) -> std::result::Result<Notice, St
     }
 }
 
+/// Arrows, OK and back, like a TV remote: 0 up, 1 down, 2 left, 3 right, 4 OK, 5 back. They
+/// move around any screen, so they do not depend on what is playing.
+fn steer(command: &Command) -> std::result::Result<Notice, StatusCode> {
+    match command.value {
+        Some(n) if n.fract() == 0. && (0. ..=5.).contains(&n) => Ok(Notice::Command {
+            action: "navigate",
+            value: Some(n),
+        }),
+        _ => Err(StatusCode::BAD_REQUEST),
+    }
+}
+
 struct Code {
     digits: String,
     deadline: Instant,
@@ -595,11 +607,15 @@ async fn command(Shared(remote): Shared<Remote>, headers: HeaderMap, body: Bytes
         let Ok(command) = serde_json::from_slice::<Command>(&body) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
-        inner
-            .playing
-            .as_ref()
-            .ok_or(StatusCode::CONFLICT)
-            .and_then(|playing| check(&command, playing))
+        if command.action == "navigate" {
+            steer(&command)
+        } else {
+            inner
+                .playing
+                .as_ref()
+                .ok_or(StatusCode::CONFLICT)
+                .and_then(|playing| check(&command, playing))
+        }
     };
     match notice {
         Ok(notice) => {
@@ -752,6 +768,28 @@ mod tests {
     }
 
     #[test]
+    fn arrows_ok_and_back_work_on_any_screen() {
+        let steer = |value| {
+            steer(&Command {
+                action: "navigate".into(),
+                value,
+            })
+        };
+        for n in 0..=5 {
+            assert_eq!(
+                steer(Some(f64::from(n))),
+                Ok(Notice::Command {
+                    action: "navigate",
+                    value: Some(f64::from(n))
+                })
+            );
+        }
+        for value in [None, Some(6.), Some(-1.), Some(1.5), Some(f64::NAN)] {
+            assert_eq!(steer(value), Err(StatusCode::BAD_REQUEST), "{value:?}");
+        }
+    }
+
+    #[test]
     fn codes_work_once_and_expire() {
         let mut inner = Inner::default();
         assert_eq!(inner.pair("000000", "Android"), Err(Refusal::Expired));
@@ -828,10 +866,17 @@ mod tests {
             ]
         );
 
+        // With nothing playing the phone still moves around the screens.
+        remote.lock().playing = None;
+        assert_eq!(send(address, "/command", key, pause).await.0, 409);
+        let ok = r#"{"action":"navigate","value":4}"#;
+        assert_eq!(send(address, "/command", key, ok).await.0, 204);
+        assert_eq!(seen.lock().unwrap().len(), 3);
+
         remote.lock().phones.retain(|p| p.id != phones[0].id);
-        assert_eq!(send(address, "/command", key, pause).await.0, 401);
+        assert_eq!(send(address, "/command", key, ok).await.0, 401);
         assert_eq!(ask(address, &state, "").await.0, 401);
-        assert_eq!(seen.lock().unwrap().len(), 2);
+        assert_eq!(seen.lock().unwrap().len(), 3);
     }
 
     #[tokio::test]

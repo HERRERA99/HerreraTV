@@ -7,6 +7,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffectEvent } from 'react';
 import { api, episodeLabel, visibleName, type Entry } from './api';
 import { usePreferences } from './preferences';
+import { press, presses } from './steer';
 
 export interface RemoteStatus {
   /** Where the phone finds the remote, or null while it is off. */
@@ -24,7 +25,7 @@ export interface RemoteStatus {
   phones: { id: number; name: string; paired: number }[];
 }
 export interface RemoteCommand {
-  action: 'play' | 'pause' | 'mute' | 'volume' | 'seek' | 'jump' | 'next' | 'previous';
+  action: 'play' | 'pause' | 'mute' | 'volume' | 'seek' | 'jump' | 'next' | 'previous' | 'navigate';
   value: number | null;
 }
 /** What the phone shows. */
@@ -149,8 +150,11 @@ export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, gene
         .catch(() => undefined);
     };
     void listen<Notice>('remote', ({ payload }) => {
-      if (payload.type === 'command') obey?.(payload);
-      else if (payload.type === 'browse') {
+      if (payload.type === 'command') {
+        const name = presses[payload.value ?? -1];
+        if (payload.action !== 'navigate') obey?.(payload);
+        else if (name) press(name, !!obey);
+      } else if (payload.type === 'browse') {
         void browse(payload)
           .catch(() => null)
           .then((rows) => invoke('remote_results', { request: payload.request, rows }))
