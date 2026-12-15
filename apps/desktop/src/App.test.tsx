@@ -1487,6 +1487,54 @@ it('keeps favorites and personal lists under one navigation entry', async () => 
   expect(tabs.getByText(/Para el sábado/)).toBeVisible();
 });
 
+describe('Phone remote while playing', () => {
+  afterEach(() => {
+    setRemote(null);
+  });
+
+  it('shares tracks and fullscreen, and obeys the new controls', async () => {
+    serve((command, args) => {
+      if (command === 'browse' && listing(args).kind === 'live')
+        return { items: channels, total: 2, categories: [] };
+      if (command.startsWith('remote_'))
+        return {
+          address: '192.168.1.20:8790',
+          networks: [{ address: '192.168.1.20', name: 'Wi-Fi' }],
+          code: null,
+          phones: [],
+        };
+      return undefined;
+    });
+    render(<App />);
+    await card('Uno');
+    const last = () => called('remote_playing').at(-1)?.playing as Record<string, unknown>;
+    await waitFor(() => {
+      expect(last()).toMatchObject({
+        fullscreen: false,
+        audio: [{ id: 1, selected: true }],
+        subtitles: [{ id: 1, selected: false }],
+      });
+    });
+    const send = (action: string, value: number | null = null) =>
+      act(() => emit('remote', { type: 'command', action, value }));
+    await send('fullscreen');
+    await send('subtitles', 1);
+    await send('audio', 1);
+    await waitFor(() => {
+      expect(actions()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ action: 'fullscreen' }),
+          expect.objectContaining({ action: 'sub', value: 1 }),
+          expect.objectContaining({ action: 'audio', value: 1 }),
+        ]),
+      );
+    });
+    await waitFor(() => {
+      expect(last()).toMatchObject({ subtitles: [{ id: 1, selected: true }] });
+    });
+  });
+});
+
 describe('TV server', () => {
   const off = {
     address: null,

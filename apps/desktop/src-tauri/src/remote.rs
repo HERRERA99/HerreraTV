@@ -54,6 +54,25 @@ pub(super) struct Playing {
     can_seek: bool,
     can_next: bool,
     can_back: bool,
+    #[serde(default)]
+    fullscreen: bool,
+    /// Labels of the sources the player can switch to, and the one playing.
+    #[serde(default)]
+    sources: Vec<String>,
+    #[serde(default)]
+    source: usize,
+    #[serde(default)]
+    audio: Vec<Choice>,
+    #[serde(default)]
+    subtitles: Vec<Choice>,
+}
+
+/// An audio or subtitle track.
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Choice {
+    id: i64,
+    label: String,
+    selected: bool,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +114,21 @@ fn check(command: &Command, playing: &Playing) -> std::result::Result<Notice, St
         "jump" => ("jump", within(-600., 600.), playing.can_seek),
         "next" => ("next", value.is_none(), playing.can_next),
         "previous" => ("previous", value.is_none(), playing.can_back),
+        "fullscreen" => ("fullscreen", value.is_none(), true),
+        "source" => (
+            "source",
+            value.is_some_and(|n| n.fract() == 0.) && within(0., 999.),
+            value.is_some_and(|n| (n as usize) < playing.sources.len())
+                && playing.sources.len() > 1,
+        ),
+        "audio" => ("audio", track(value), offered(&playing.audio, value)),
+        // -1 turns them off.
+        "subtitles" => (
+            "subtitles",
+            track(value),
+            value == Some(-1.) && !playing.subtitles.is_empty()
+                || offered(&playing.subtitles, value),
+        ),
         _ => return Err(StatusCode::BAD_REQUEST),
     };
     if !valid {
@@ -104,6 +138,14 @@ fn check(command: &Command, playing: &Playing) -> std::result::Result<Notice, St
     } else {
         Ok(Notice::Command { action, value })
     }
+}
+
+fn track(value: Option<f64>) -> bool {
+    value.is_some_and(|n| n.fract() == 0. && (-1. ..=1e6).contains(&n))
+}
+
+fn offered(list: &[Choice], value: Option<f64>) -> bool {
+    value.is_some_and(|n| list.iter().any(|c| c.id as f64 == n))
 }
 
 /// Arrows, OK and back, like a TV remote: 0 up, 1 down, 2 left, 3 right, 4 OK, 5 back. They
@@ -699,6 +741,19 @@ mod tests {
             can_seek: true,
             can_next: false,
             can_back: false,
+            fullscreen: false,
+            sources: vec!["Servidor 1".into(), "Servidor 2".into()],
+            source: 0,
+            audio: vec![Choice {
+                id: 1,
+                label: "Español".into(),
+                selected: true,
+            }],
+            subtitles: vec![Choice {
+                id: 3,
+                label: "Inglés".into(),
+                selected: false,
+            }],
         }
     }
 
@@ -739,6 +794,22 @@ mod tests {
         assert!(ask("pause", None, &film).is_ok());
         assert!(ask("seek", Some(300.), &film).is_ok());
         assert!(ask("volume", Some(100.), &film).is_ok());
+        assert!(ask("fullscreen", None, &film).is_ok());
+        assert!(ask("source", Some(1.), &film).is_ok());
+        assert!(ask("audio", Some(1.), &film).is_ok());
+        assert!(ask("subtitles", Some(3.), &film).is_ok());
+        assert!(ask("subtitles", Some(-1.), &film).is_ok());
+        for (action, value) in [
+            ("source", Some(2.)),
+            ("audio", Some(2.)),
+            ("subtitles", Some(4.)),
+        ] {
+            assert_eq!(
+                ask(action, value, &film),
+                Err(StatusCode::CONFLICT),
+                "{action}"
+            );
+        }
         for (action, value) in [
             ("volume", Some(101.)),
             ("volume", Some(f64::NAN)),
@@ -748,7 +819,11 @@ mod tests {
             ("mute", Some(0.5)),
             ("pause", Some(1.)),
             ("exit", None),
-            ("source", Some(1.)),
+            ("source", Some(0.5)),
+            ("source", None),
+            ("audio", Some(1.5)),
+            ("subtitles", None),
+            ("fullscreen", Some(1.)),
         ] {
             assert_eq!(
                 ask(action, value, &film),

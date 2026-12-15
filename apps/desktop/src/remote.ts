@@ -25,7 +25,20 @@ export interface RemoteStatus {
   phones: { id: number; name: string; paired: number }[];
 }
 export interface RemoteCommand {
-  action: 'play' | 'pause' | 'mute' | 'volume' | 'seek' | 'jump' | 'next' | 'previous' | 'navigate';
+  action:
+    | 'play'
+    | 'pause'
+    | 'mute'
+    | 'volume'
+    | 'seek'
+    | 'jump'
+    | 'next'
+    | 'previous'
+    | 'navigate'
+    | 'fullscreen'
+    | 'source'
+    | 'audio'
+    | 'subtitles';
   value: number | null;
 }
 /** What the phone shows. */
@@ -41,6 +54,18 @@ export interface RemotePlaying {
   canSeek: boolean;
   canNext: boolean;
   canBack: boolean;
+  fullscreen: boolean;
+  /** Labels of the sources the player can switch to, and the one playing. */
+  sources: string[];
+  source: number;
+  audio: RemoteChoice[];
+  subtitles: RemoteChoice[];
+}
+/** An audio or subtitle track. */
+export interface RemoteChoice {
+  id: number;
+  label: string;
+  selected: boolean;
 }
 interface BrowseRequest {
   type: 'browse';
