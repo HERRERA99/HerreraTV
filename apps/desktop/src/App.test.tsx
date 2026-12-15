@@ -15,6 +15,7 @@ import {
 import { trackName } from './labels';
 import { forgetLinks } from './links';
 import { codes, normalize, placeName } from './languages';
+import { forgetNetworkHealth } from './network';
 import { prefer } from './preferences';
 import { setRemote, type RemoteStatus } from './remote';
 import { diagnose, type Status } from './stream';
@@ -1540,5 +1541,54 @@ describe('TV server', () => {
     expect(await screen.findByText(/No se encuentra FFmpeg/)).toHaveTextContent(
       'reinstala la aplicación',
     );
+  });
+});
+
+describe('Network warning', () => {
+  const sick = {
+    checked: true,
+    public: ['Casa (Wi-Fi)'],
+    blocked: ['herreratv.exe'],
+    allowed: false,
+    fixes: ['private', 'unblock', 'allow'],
+  };
+  afterEach(() => {
+    forgetNetworkHealth();
+    setRemote(null);
+  });
+
+  it('explains a public network and changes nothing until confirmed', async () => {
+    let health: Record<string, unknown> = sick;
+    serve((command) => {
+      if (command === 'network_health') return health;
+      if (command === 'network_fix') {
+        health = { ...sick, public: [], blocked: [], allowed: true, fixes: [] };
+        return health;
+      }
+      if (command.startsWith('remote_'))
+        return {
+          address: '192.168.1.20:8790',
+          networks: [{ address: '192.168.1.20', name: 'Wi-Fi' }],
+          code: null,
+          phones: [],
+        };
+      return undefined;
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+    const warning = await screen.findByRole('region', { name: 'Aviso de red' });
+    expect(warning).toHaveTextContent('Puede que el móvil no conecte.');
+    expect(warning).toHaveTextContent('«Casa (Wi-Fi)» está marcada como pública');
+    const region = within(warning);
+    fireEvent.click(region.getByRole('button', { name: '¿Qué hago?' }));
+    expect(region.getByText(/Red privada/)).toBeVisible();
+    fireEvent.click(region.getByRole('button', { name: 'Corregir…' }));
+    expect(region.getByText(/Marcar como privada: Casa \(Wi-Fi\)/)).toBeVisible();
+    expect(called('network_fix')).toEqual([]);
+    fireEvent.click(region.getByRole('button', { name: 'Corregir ahora' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'Aviso de red' })).toBeNull();
+    });
+    expect(called('network_fix')).toEqual([{ fixes: ['private', 'unblock', 'allow'] }]);
   });
 });

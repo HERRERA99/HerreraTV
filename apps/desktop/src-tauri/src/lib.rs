@@ -5,6 +5,8 @@ mod cast;
 #[cfg(windows)]
 mod catalog;
 #[cfg(windows)]
+mod firewall;
+#[cfg(windows)]
 mod player;
 #[cfg(windows)]
 mod remote;
@@ -93,6 +95,9 @@ pub fn run() {
             cast::cast_start,
             cast::cast_stop,
             cast::cast_quality,
+            firewall::network_health,
+            firewall::network_fix,
+            firewall::open_network_settings,
             update::update_status,
             update::check_update,
             update::automatic_updates,
