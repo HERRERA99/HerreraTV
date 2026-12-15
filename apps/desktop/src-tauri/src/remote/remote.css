@@ -219,3 +219,46 @@ input[type='range'] {
     background: #ffffff40;
   }
 }
+
+#catalog {
+  margin: 18px 0;
+}
+#lookup {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#lookup input,
+#lookup select,
+#catalog button {
+  font: inherit;
+  font-size: 15px;
+  min-width: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #242427;
+  color: white;
+  width: auto;
+  height: auto;
+}
+#lookup input {
+  flex: 1;
+}
+#lookup button {
+  background: #bd1020;
+}
+#results {
+  display: grid;
+  gap: 6px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+#results button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#feedback {
+  font-size: 14px;
+  margin: 6px 0;
+}

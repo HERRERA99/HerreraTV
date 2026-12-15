@@ -19,7 +19,8 @@ switch starts off on every launch. It binds to one private IPv4 address, never t
 - **Access.** Each phone gets a random 256-bit key and sends it as a bearer token. The shell
   keeps its SHA-256 digest in memory. Removing a phone, the switch or the application ends it.
 - **Reach.** A key reads the title, position and volume, and sends eight actions checked against
-  the current state. It cannot browse the library, open addresses or read the sources.
+  the current state. Paired phones can also search the active catalog and select a channel,
+  movie, episode or IPTV version by a temporary token. The desktop resolves playback addresses locally.
 - **Origin.** Requests must name the exact address as host, and changes must come from the page
   served there. This stops other sites and DNS rebinding. There are no cookies and no CORS.
 - **Meaning.** The shell forwards a command as an event. The player page decides what it does,

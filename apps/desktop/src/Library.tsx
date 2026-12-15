@@ -84,7 +84,12 @@ export function Library({ profile, account, settings, offer, generation, notice,
   // What had the focus before choosing a source and playing.
   const launcher = useRef<HTMLElement | null>(null);
   const id = account.id;
-  useRemoteLink();
+  useRemoteLink((item, items) => {
+    if (opening.current) return;
+    play(null);
+    ask(null);
+    void start(item, items);
+  }, generation);
   const origin = useRef<{ button: HTMLElement | null; scroll: number } | null>(null);
   function visit(item: Entry) {
     if (!detail)
@@ -138,7 +143,7 @@ export function Library({ profile, account, settings, offer, generation, notice,
     item.kind !== 'live' && (item.sources > 1 || !!account.streamAddons?.length);
   function launch(queue: Queue) {
     if (document.activeElement instanceof HTMLElement) launcher.current = document.activeElement;
-    if (choosable(queue.item)) ask(queue);
+    if (!queue.item.variant && choosable(queue.item)) ask(queue);
     else play(queue);
   }
 
@@ -293,6 +298,7 @@ export function Library({ profile, account, settings, offer, generation, notice,
       </Presence>
       {playing && (
         <Player
+          key={mediaKey(playing.item)}
           account={id}
           queue={playing}
           close={() => {

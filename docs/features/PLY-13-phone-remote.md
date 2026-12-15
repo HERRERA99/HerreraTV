@@ -42,6 +42,8 @@ The phone keeps its key in the browser until it is rejected.
 | command | `remote_playing` | What is playing, or null | |
 | event | `remote` | | `changed`, or `command` with `action` and `value` |
 
+Paired phones use `POST /browse` to search the current catalog and select titles from pages of 30 results. The desktop returns display labels and temporary tokens. Add-on selection stays on the desktop.
+
 The phone uses `POST /pair`, `GET /state` and `POST /command`. The actions are `play`, `pause`,
 `mute`, `volume`, `seek`, `jump`, `next` and `previous`.
 
@@ -76,7 +78,7 @@ the state once per second. A hidden page stops asking.
 
 ## 7. Out of scope
 
-Browsing the library, starting a title, sending text or credentials, control from outside the
+Sending credentials, control from outside the
 local network and remembering phones between launches.
 
 ## 8. Open questions

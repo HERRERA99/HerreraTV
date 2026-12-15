@@ -32,6 +32,11 @@ function remember(value) {
 }
 
 function show(name) {
+  $('catalog').hidden = name === 'pairing';
+  if (name === 'pairing') {
+    $('results').replaceChildren();
+    $('feedback').textContent = '';
+  }
   for (const id of ['pairing', 'idle', 'controls']) $(id).hidden = id !== name;
 }
 function clock(seconds) {
@@ -46,7 +51,7 @@ function ask(path, body) {
     method: body ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + key },
     ...(body ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(path === '/browse' ? 15000 : 5000),
   });
 }
 
@@ -217,3 +222,50 @@ if (!scanned()) {
   if (key) void refresh();
   else show('pairing');
 }
+
+let searchTurn = 0;
+function resultButton(label, action) {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = action;
+  $('results').append(button);
+}
+async function lookup(kind, query = '', token = '', offset = 0) {
+  const current = ++searchTurn;
+  $('feedback').textContent = 'Consultando…';
+  try {
+    const response = await ask('/browse', { kind, query, token, offset });
+    if (!response.ok) throw new Error();
+    const rows = await response.json();
+    if (current !== searchTurn || !key) return;
+    $('results').replaceChildren();
+    $('feedback').textContent =
+      kind === 'open'
+        ? rows.length
+          ? 'Elige una versión'
+          : 'Abriendo en HerreraTV. Para addons, elige la fuente en la pantalla.'
+        : rows.length
+          ? ''
+          : 'Sin resultados';
+    if (kind === 'open' && !rows.length) return;
+    if (kind === 'episodes') resultButton('← Series', () => lookup('series', $('query').value));
+    if (offset) resultButton('Página anterior', () => lookup(kind, query, token, offset - 30));
+    for (const row of rows)
+      resultButton(row.label + (row.series ? ' ›' : ''), () =>
+        lookup(row.series ? 'episodes' : 'open', '', row.token),
+      );
+    if (kind !== 'open' && rows.length === 30)
+      resultButton('Página siguiente', () => lookup(kind, query, token, offset + 30));
+    $('results').scrollTop = 0;
+  } catch {
+    if (current === searchTurn)
+      $('feedback').textContent = 'Vuelve a buscar el título en la biblioteca.';
+  }
+}
+$('lookup').onsubmit = (event) => {
+  event.preventDefault();
+  void lookup($('kind').value, $('query').value);
+};
+$('kind').onchange = () => {
+  void lookup($('kind').value, $('query').value);
+};
