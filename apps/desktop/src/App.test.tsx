@@ -1466,9 +1466,9 @@ it('keeps favorites and personal lists under one navigation entry', async () => 
   fireEvent.click(nav.getByText('Mis listas'));
   const tabs = within(await screen.findByRole('group', { name: 'Listas' }));
   expect(tabs.getByText('Favoritos')).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.change(screen.getByLabelText('Nueva lista'), { target: { value: 'Para el finde' } });
+  fireEvent.change(screen.getByLabelText('Nueva lista'), { target: { value: 'Para el sábado' } });
   fireEvent.click(screen.getByText('Crear lista'));
-  expect(await tabs.findByText(/Para el finde/)).toHaveAttribute('aria-pressed', 'true');
+  expect(await tabs.findByText(/Para el sábado/)).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(tabs.getByText('Favoritos'));
-  expect(tabs.getByText(/Para el finde/)).toBeVisible();
+  expect(tabs.getByText(/Para el sábado/)).toBeVisible();
 });
