@@ -82,3 +82,64 @@
   padding: 0;
   cursor: pointer;
 }
+
+.source-search,
+.source-row.account {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.source-search {
+  margin: 18px 0;
+}
+.source-search input {
+  flex: 1;
+  min-width: 160px;
+  max-width: 440px;
+}
+.source-row.account {
+  position: relative;
+  padding: 14px 18px;
+  margin: 6px 0;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.source-row > div {
+  flex: 1;
+  min-width: 140px;
+}
+.source-row.account h3 {
+  font-size: 16px;
+  margin: 0 0 3px;
+}
+.source-row small,
+.source-search small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.source-row details {
+  display: contents;
+}
+.source-row summary {
+  cursor: pointer;
+  padding: 9px 13px;
+  background: #ffffff0e;
+  border-radius: 8px;
+}
+.source-row summary:hover,
+.source-row details[open] summary {
+  background: #ffffff20;
+}
+.source-info {
+  width: 100%;
+  border-top: 1px solid #ffffff18;
+  padding-top: 14px;
+}
+.source-info .actions {
+  flex-wrap: wrap;
+}
+.source-info button {
+  font-size: 14px;
+  padding: 9px 13px;
+}
