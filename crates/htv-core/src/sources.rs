@@ -693,6 +693,8 @@ struct Tags<'a> {
     name: &'a str,
     category: &'a str,
     logo: &'a str,
+    collection: &'a str,
+    part: &'a str,
     guide_id: &'a str,
     movie: bool,
 }
@@ -730,6 +732,8 @@ fn tags(mut text: &str) -> Tags<'_> {
             value
         };
         match key.to_ascii_lowercase().as_str() {
+            "collection" | "tvg-collection" => result.collection = label(value).unwrap_or_default(),
+            "collection-order" | "tvg-part" => result.part = value.trim(),
             "tvg-id" => result.guide_id = value.trim(),
             "tvg-logo" => result.logo = value,
             "tvg-name" => result.name = label(value).unwrap_or_default(),
@@ -865,7 +869,11 @@ fn playlist(bytes: Vec<u8>, base: Option<&Url>) -> Result<Catalog> {
                 meta.category.into()
             },
             logo: artwork(meta.logo, base),
-            metadata: BTreeMap::new(),
+            metadata: [("collection", meta.collection), ("part", meta.part)]
+                .into_iter()
+                .filter(|(_, v)| !v.is_empty())
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect(),
             season: None,
             episode: None,
             description: None,

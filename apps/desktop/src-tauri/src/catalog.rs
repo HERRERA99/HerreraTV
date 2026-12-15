@@ -72,6 +72,15 @@ pub(super) async fn list_titles(
     background(move || db.list_titles(&items.to_string(), safe)).await
 }
 
+#[tauri::command]
+pub(super) async fn collections(
+    state: State<'_, Library>,
+    safe: bool,
+) -> Result<Vec<serde_json::Value>> {
+    let db = state.store().await?;
+    background(move || db.collections(safe)).await
+}
+
 async fn background<T: Send + 'static>(
     work: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {

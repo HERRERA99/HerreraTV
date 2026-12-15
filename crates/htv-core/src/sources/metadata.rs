@@ -5,6 +5,11 @@ use super::{BTreeMap, Value, scalar};
 pub(super) fn fields(row: &Value) -> BTreeMap<String, String> {
     let mut result = BTreeMap::new();
     for (name, aliases) in [
+        (
+            "collection",
+            "belongs_to_collection.name collection.name collection_name saga collection",
+        ),
+        ("part", "collection_order collection.order part_number"),
         ("added", "added added_at"),
         ("modified", "last_modified"),
         ("original", "o_name original_name original_title"),
