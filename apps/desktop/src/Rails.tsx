@@ -416,7 +416,7 @@ export function Billboard({
           <Reaction key={key} on={item.favorite}>
             {item.favorite ? <Check size={18} /> : <Plus size={18} />}
           </Reaction>
-          Mi lista
+          Favoritos
         </button>
         {!more && item.kind !== 'live' && (
           <button

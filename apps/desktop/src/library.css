@@ -329,7 +329,6 @@ nav button {
   gap: 8px;
   margin: 14px 0;
 }
-.list-save summary,
 .lists summary {
   cursor: pointer;
   color: #eee;
@@ -359,4 +358,72 @@ nav button {
 .lists h3 {
   overflow-wrap: anywhere;
   max-width: 100%;
+}
+
+.list-save {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid #ffffff36;
+  border-radius: 12px;
+  padding: 24px;
+  width: min(460px, 92vw);
+  max-height: 80vh;
+}
+.list-save::backdrop {
+  background: #000b;
+}
+.list-save .heading,
+.lists .heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+}
+.list-save h3 {
+  margin: 0;
+}
+.list-save label {
+  min-height: 44px;
+  cursor: pointer;
+  border-bottom: 1px solid #ffffff18;
+}
+.list-save label:hover {
+  background: #ffffff0d;
+}
+.list-save form input,
+.lists form input {
+  flex: 1;
+  min-width: 120px;
+}
+.lists.page {
+  padding-top: 24px;
+  padding-bottom: 0;
+}
+.lists .list-tabs {
+  border-bottom: 1px solid #ffffff24;
+  padding-bottom: 12px;
+}
+.lists .list-tabs button {
+  background: transparent;
+  color: var(--muted);
+}
+.lists .list-tabs button[aria-pressed='true'] {
+  color: white;
+  box-shadow: inset 0 -3px var(--accent);
+}
+.lists + .browse-tools {
+  padding-top: 8px;
+}
+.list-row img {
+  width: 48px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.list-row {
+  align-items: center;
+}
+.list-row button:first-child {
+  text-align: left;
+  gap: 16px;
 }

@@ -207,7 +207,7 @@ export const types = {
   movie: 'Películas',
   series: 'Series',
   episode: 'Episodios',
-  favorites: 'Mi lista',
+  favorites: 'Favoritos',
   recent: 'Historial',
   '': 'Buscar',
 };

@@ -47,7 +47,7 @@ export function Eraser({ account, name, label, scope, done }: Props) {
   return (
     <div className="confirm" role="alertdialog" aria-label={'Borrar ' + name}>
       <span>
-        ¿Borrar {name}? También se olvida por dónde ibas. Mi lista no cambia.
+        ¿Borrar {name}? También se olvida por dónde ibas. Favoritos no cambia.
         {error && <b role="alert"> {error}</b>}
       </span>
       <button

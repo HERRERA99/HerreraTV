@@ -335,7 +335,6 @@ export function TitlePage({
               {remaining(next)}
             </div>
           )}
-          <SaveList key={item.id} item={item} />
           <div className="actions">
             {next && (
               <button
@@ -353,16 +352,19 @@ export function TitlePage({
                     : 'Reproducir'}
               </button>
             )}
-            <button
-              aria-pressed={item.favorite}
-              aria-busy={saving}
-              onClick={() => void apply(() => api.favorite(account.id, item))}
-            >
-              <Reaction on={item.favorite}>
-                {item.favorite ? <BookmarkCheck size={19} /> : <BookmarkPlus size={19} />}
-              </Reaction>
-              Mi lista
-            </button>
+            <SaveList key={item.id} item={item}>
+              {' '}
+              <button
+                aria-pressed={item.favorite}
+                aria-busy={saving}
+                onClick={() => void apply(() => api.favorite(account.id, item))}
+              >
+                <Reaction on={item.favorite}>
+                  {item.favorite ? <BookmarkCheck size={19} /> : <BookmarkPlus size={19} />}
+                </Reaction>
+                Favoritos
+              </button>
+            </SaveList>{' '}
             {m.trailer && (
               <button
                 onClick={() => {
