@@ -292,13 +292,21 @@ export function finished({ position, duration }: Pick<Entry, 'position' | 'durat
 export function resumeAt(e: Entry) {
   return e.kind !== 'live' && e.position >= 5 && !finished(e) ? e.position : 0;
 }
+export function concealed(e: Entry) {
+  return e.kind === 'episode' && preferences().spoilers && !finished(e);
+}
+export function visibleName(e: Entry) {
+  return concealed(e) ? 'Episodio ' + String(e.episode ?? '') : e.title;
+}
 /** "T1 · E2", optionally followed by the episode title. */
 export function episodeLabel(e: Entry, withTitle = true) {
   const parts = [];
   if (e.season !== null) parts.push('T' + String(e.season));
   if (e.episode !== null) parts.push('E' + String(e.episode));
   const number = parts.join(' · ');
-  return withTitle && e.series ? [number, e.title].filter(Boolean).join('  ') : number;
+  return withTitle && !concealed(e) && e.series
+    ? [number, e.title].filter(Boolean).join('  ')
+    : number;
 }
 
 export type Update =

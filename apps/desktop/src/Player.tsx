@@ -37,6 +37,8 @@ import {
 } from 'lucide-react';
 import {
   api,
+  concealed,
+  visibleName,
   episodeLabel,
   message,
   resumeAt,
@@ -1158,7 +1160,7 @@ function QueuePanel({
             >
               <span className={'thumbnail ' + entry.kind}>
                 <Tv size={20} aria-hidden />
-                {entry.logo && (
+                {!concealed(entry) && entry.logo && (
                   <img
                     key={entry.logo}
                     loading="lazy"
@@ -1172,7 +1174,7 @@ function QueuePanel({
                 )}
               </span>
               <span>
-                {entry.title}
+                {visibleName(entry)}
                 {entry.kind === 'episode' && <small>{episodeLabel(entry, false)}</small>}
               </span>
             </button>
@@ -1220,7 +1222,7 @@ function Finish({
   return (
     <div className="finish" role={failed ? 'alert' : undefined}>
       {next && <small>Siguiente episodio{counting ? ' en ' + String(left) + ' s' : ''}</small>}
-      <h2>{next ? next.title : title}</h2>
+      <h2>{next ? visibleName(next) : title}</h2>
       {detail && <p>{detail}</p>}
       {next && <p>{episodeLabel(next, false)}</p>}
       <div className="actions">

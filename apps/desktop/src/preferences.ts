@@ -13,6 +13,7 @@ export interface Preferences {
   grouped: boolean;
   /** Hide adult content. */
   safe: boolean;
+  spoilers: boolean;
   /** Look for new versions, download them and install them on close. */
   updates: boolean;
 }
@@ -39,6 +40,7 @@ const initial: Preferences = {
   auto: true,
   grouped: true,
   safe: true,
+  spoilers: false,
   updates: true,
 };
 const listeners = new Set<() => void>();

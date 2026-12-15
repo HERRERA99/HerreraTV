@@ -15,7 +15,16 @@ import {
   Tv,
   X,
 } from 'lucide-react';
-import { api, episodeLabel, finished, mediaKey, resumeAt, type Entry } from './api';
+import {
+  concealed,
+  visibleName,
+  api,
+  episodeLabel,
+  finished,
+  mediaKey,
+  resumeAt,
+  type Entry,
+} from './api';
 import { previewSize, type Shelf } from './discovery';
 import { Flag, Flags } from './Flags';
 import { current, elapsed, useNow, useOnAir } from './guide';
@@ -56,9 +65,11 @@ function Cover({ item, wide, progress }: { item: Entry; wide: boolean; progress?
     (sum, c) => (sum * 31 + c.charCodeAt(0)) % 6,
     0,
   );
-  const src = [wide ? item.metadata?.backdrop : null, item.logo, item.metadata?.backdrop].find(
-    (url) => url && !failed.includes(url),
-  );
+  const src =
+    !concealed(item) &&
+    [wide ? item.metadata?.backdrop : null, item.logo, item.metadata?.backdrop].find(
+      (url) => url && !failed.includes(url),
+    );
   return (
     <div
       className={'poster ' + item.kind}
@@ -77,7 +88,7 @@ function Cover({ item, wide, progress }: { item: Entry; wide: boolean; progress?
       ) : (
         <>
           <Icon size={item.kind === 'live' ? 28 : 17} />
-          <b aria-hidden="true">{item.series ?? item.title}</b>
+          <b aria-hidden="true">{item.series ?? visibleName(item)}</b>
         </>
       )}
       {item.favorite && <Bookmark className="marked" size={21} fill="currentColor" />}
@@ -134,7 +145,7 @@ export function Cards({
   );
   const now = useNow();
   return items.map((item) => {
-    const name = item.series ?? item.title;
+    const name = item.series ?? visibleName(item);
     const { live } = current(air.get(item.id), now);
     const extra = [
       dated && item.played ? day(item.played) : null,
@@ -146,7 +157,7 @@ export function Cards({
       <div className="tile" key={mediaKey(item)}>
         <button
           className="card"
-          title={item.title}
+          title={visibleName(item)}
           onClick={() => {
             open(item);
           }}
@@ -301,7 +312,7 @@ export function Rail({
 function Artwork({ item }: { item: Entry }) {
   const [failed, mark] = useState<string[]>([]);
   const backdrop = item.metadata?.backdrop;
-  const src = [backdrop, item.logo].find((url) => url && !failed.includes(url));
+  const src = !concealed(item) && [backdrop, item.logo].find((url) => url && !failed.includes(url));
   if (!src) return null;
   const vertical = src !== backdrop;
   return (
@@ -373,7 +384,7 @@ export function Billboard({
         {label(item)}
         {resumeAt(item) > 0 ? ' · Continuar viendo' : ''}
       </div>
-      <h2>{item.series ?? item.title}</h2>
+      <h2>{item.series ?? visibleName(item)}</h2>
       <div className="billboard-meta">
         <Score value={item.rating} />
         {item.year && <span>{item.year}</span>}
@@ -433,7 +444,7 @@ export function Billboard({
           {items.map((e) => (
             <button
               key={mediaKey(e)}
-              aria-label={'Destacar ' + e.title}
+              aria-label={'Destacar ' + visibleName(e)}
               aria-pressed={e === listed}
               onClick={() => {
                 choose(mediaKey(e));
