@@ -85,7 +85,7 @@ Screenshots use the test provider.
 
 In **Guía**, use ← / → for programmes, ↑ / ↓ for channels, Page Up and Page Down to move faster, Home for now, Enter to watch and C to correct the guide of the channel.
 
-Keyboard media keys work too. Lists use Tab, the arrow keys, Home, End and Enter. Escape or Alt + Left returns from a title to the filtered catalog.
+Keyboard media keys work too. Lists use Tab, the arrow keys, Home, End and Enter. Elsewhere the arrow keys move to the nearest control, and a game controller does the same with its cross or left stick, A to accept and B to go back. Escape or Alt + Left returns from a title to the filtered catalog.
 
 After desktop stabilizes, Google TV comes first, then Android phones. The proposed TV
 setup uses a temporary QR code or URL from a phone or PC, subject to secure pairing on

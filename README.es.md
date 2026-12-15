@@ -104,7 +104,7 @@ Las capturas usan el proveedor de prueba.
 
 En la **Guía**, usa ← / → para cambiar de programa, ↑ / ↓ para cambiar de canal, Re Pág y Av Pág para avanzar más rápido, Inicio para volver a ahora, Intro para ver el canal y C para corregir su guía.
 
-También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. Cada versión puede convertirla a un formato que las anteriores no pueden abrir, así que no se puede volver atrás.
+También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. En el resto de pantallas las flechas llevan al control más cercano, y un mando de juegos hace lo mismo con la cruceta o la palanca izquierda, A para aceptar y B para volver. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. Cada versión puede convertirla a un formato que las anteriores no pueden abrir, así que no se puede volver atrás.
 
 Después de estabilizar escritorio, abordaremos Google TV y después Android móvil.
 La TV podrá configurarse desde el navegador del móvil o PC mediante un QR temporal,

@@ -33,6 +33,7 @@ import { TitlePage } from './TitlePage';
 import { Channels } from './Channels';
 import { Guide } from './GuideGrid';
 import { Brand } from './Welcome';
+import { useSteering } from './pads';
 import { Player, type Queue } from './Player';
 import { Presence } from './Presence';
 import { SourcePicker } from './Streams';
@@ -84,6 +85,7 @@ export function Library({ profile, account, settings, offer, generation, notice,
   // What had the focus before choosing a source and playing.
   const launcher = useRef<HTMLElement | null>(null);
   const id = account.id;
+  useSteering();
   useRemoteLink((item, items) => {
     if (opening.current) return;
     play(null);
