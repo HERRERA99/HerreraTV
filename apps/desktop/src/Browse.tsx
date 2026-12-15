@@ -509,7 +509,7 @@ export function Browse({
                   {query || category || refined || part
                     ? 'No hay coincidencias.'
                     : view === 'favorites'
-                      ? 'Añade títulos a Mi lista desde su ficha o el reproductor.'
+                      ? 'Añade títulos a Favoritos desde su ficha o el reproductor.'
                       : view === 'recent'
                         ? 'Tu historial aparecerá cuando reproduzcas un título.'
                         : 'Esta fuente no ofrece contenido en esta sección.'}

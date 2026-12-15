@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, type ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { message, type Entry } from './api';
 import { profileKey, personalStorage, usePreferences } from './preferences';
@@ -29,11 +29,20 @@ function move<T>(rows: T[], from: number, to: number) {
 }
 function useLists() {
   const [lists, set] = useState(read);
+  useEffect(() => {
+    const sync = () => {
+      set(read());
+    };
+    window.addEventListener('lists-changed', sync);
+    return () => {
+      window.removeEventListener('lists-changed', sync);
+    };
+  }, []);
   const [error, fail] = useState('');
   function save(data: List[]) {
     try {
       personalStorage().setItem(key(), JSON.stringify(data));
-      set(data);
+      window.dispatchEvent(new Event('lists-changed'));
       fail('');
     } catch {
       fail('No hay espacio para guardar la lista.');
@@ -67,47 +76,64 @@ function Name({ initial = '', submit }: { initial?: string; submit: (value: stri
     </form>
   );
 }
-export function SaveList({ item }: { item: Entry }) {
+export function SaveList({ item, children }: { item: Entry; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const { lists, save, error } = useLists();
   const ref = { id: item.id, kind: item.kind };
   return (
-    <details className="list-save">
-      <summary>Guardar en listas</summary>
-      {lists.map((list) => {
-        const without = list.items.filter((x) => x.kind !== item.kind || x.id !== item.id);
-        const included = without.length !== list.items.length;
-        return (
-          <label key={list.id}>
-            <input
-              type="checkbox"
-              checked={included}
-              onChange={() => {
-                save(
-                  lists.map((x) =>
-                    x.id === list.id
-                      ? { ...list, items: included ? without : [...without, ref] }
-                      : x,
-                  ),
-                );
-              }}
-            />
-            {list.name}
-          </label>
-        );
-      })}
-      <Name
-        submit={(name) => {
-          save([...lists, { name, id: crypto.randomUUID(), items: [ref] }]);
-        }}
-      />
-      {error && <p role="alert">{error}</p>}
-    </details>
+    <>
+      <button onClick={() => dialog.current?.showModal()}>Guardar en listas</button>
+      <dialog className="list-save" ref={dialog} aria-label="Guardar en listas">
+        <header className="heading">
+          <h3>Guardar en listas</h3>
+          <button onClick={() => dialog.current?.close()}>Listo</button>
+        </header>
+        <p>{item.title}</p>
+        {children}
+        {lists.map((list) => {
+          const without = list.items.filter((x) => x.kind !== item.kind || x.id !== item.id);
+          const included = without.length !== list.items.length;
+          return (
+            <label key={list.id}>
+              <input
+                type="checkbox"
+                checked={included}
+                onChange={() => {
+                  save(
+                    lists.map((x) =>
+                      x.id === list.id
+                        ? { ...list, items: included ? without : [...without, ref] }
+                        : x,
+                    ),
+                  );
+                }}
+              />
+              {list.name}
+            </label>
+          );
+        })}
+        <Name
+          submit={(name) => {
+            save([...lists, { name, id: crypto.randomUUID(), items: [ref] }]);
+          }}
+        />
+        {error && <p role="alert">{error}</p>}
+      </dialog>
+    </>
   );
 }
-export function CustomLists({ open, revision }: { open: (e: Entry) => void; revision: number }) {
+export function CustomLists({
+  open,
+  revision,
+  children,
+}: {
+  open: (e: Entry) => void;
+  revision: number;
+  children: ReactNode;
+}) {
   const { lists, save, error } = useLists();
   const [chosen, select] = useState('');
-  const current = lists.find((l) => l.id === chosen) ?? lists[0];
+  const current = lists.find((l) => l.id === chosen);
   const [titles, show] = useState<Entry[]>([]);
   const [problem, fail] = useState('');
   const { safe } = usePreferences();
@@ -132,106 +158,127 @@ export function CustomLists({ open, revision }: { open: (e: Entry) => void; revi
     save(lists.map((l) => (l.id === list.id ? list : l)));
   }
   return (
-    <section className="page lists">
-      <h2>Listas personalizadas</h2>
-      <Name
-        submit={(name) => {
-          const id = crypto.randomUUID();
-          save([...lists, { id, name, items: [] }]);
-          select(id);
-        }}
-      />
-      {error && <p role="alert">{error}</p>}
-      <div className="actions">
-        {lists.map((l) => (
-          <button
-            aria-pressed={l === current}
-            key={l.id}
-            onClick={() => {
-              select(l.id);
-            }}
-          >
-            {l.name} · {l.items.length}
-          </button>
-        ))}
-      </div>
-      {current ? (
-        <section key={current.id}>
-          <h3>{current.name}</h3>
+    <>
+      <section className="page lists">
+        <header className="heading">
+          <h2>Mis listas</h2>
           <Name
-            initial={current.name}
             submit={(name) => {
-              update({ ...current, name });
+              const id = crypto.randomUUID();
+              save([...lists, { id, name, items: [] }]);
+              select(id);
             }}
           />
-          <div className="actions">
+        </header>
+        {error && <p role="alert">{error}</p>}
+        <div className="actions list-tabs" role="group" aria-label="Listas">
+          <button
+            aria-pressed={!current}
+            onClick={() => {
+              select('');
+            }}
+          >
+            Favoritos
+          </button>
+          {lists.map((l) => (
             <button
-              disabled={current === lists[0]}
+              aria-pressed={l === current}
+              key={l.id}
               onClick={() => {
-                save(move(lists, lists.indexOf(current), lists.indexOf(current) - 1));
+                select(l.id);
               }}
             >
-              Mover lista antes
+              {l.name} · {l.items.length}
             </button>
-            <details>
-              <summary>Eliminar lista</summary>
+          ))}
+        </div>
+        {current ? (
+          <section key={current.id}>
+            <h3>{current.name}</h3>
+            <Name
+              initial={current.name}
+              submit={(name) => {
+                update({ ...current, name });
+              }}
+            />
+            <div className="actions">
               <button
+                disabled={current === lists[0]}
                 onClick={() => {
-                  save(lists.filter((l) => l !== current));
+                  save(move(lists, lists.indexOf(current), lists.indexOf(current) - 1));
                 }}
               >
-                Confirmar eliminación
+                Mover lista antes
               </button>
-            </details>
-          </div>
-          {problem && <p role="alert">{problem}</p>}
-          {!current.items.length && (
-            <p>Añade películas y series desde «Guardar en listas» en cada ficha.</p>
-          )}
-          {current.items.map((ref, i) => {
-            const item = titles.find((t) => t.id === ref.id && t.kind === ref.kind);
-            return (
-              <div key={ref.kind + ref.id} className="list-row">
-                <button
-                  disabled={!item}
-                  onClick={() => {
-                    if (item) open(item);
-                  }}
-                >
-                  {item?.title ?? 'Título no disponible'}
-                </button>
-                <button
-                  disabled={!i}
-                  aria-label="Subir"
-                  onClick={() => {
-                    update({ ...current, items: move(current.items, i, i - 1) });
-                  }}
-                >
-                  ↑
-                </button>
-                <button
-                  disabled={i === current.items.length - 1}
-                  aria-label="Bajar"
-                  onClick={() => {
-                    update({ ...current, items: move(current.items, i, i + 1) });
-                  }}
-                >
-                  ↓
-                </button>
+              <details>
+                <summary>Eliminar lista</summary>
                 <button
                   onClick={() => {
-                    update({ ...current, items: current.items.filter((x) => x !== ref) });
+                    save(lists.filter((l) => l !== current));
                   }}
                 >
-                  Quitar
+                  Confirmar eliminación
                 </button>
-              </div>
-            );
-          })}
-        </section>
-      ) : (
-        <p>Crea una lista para organizar tus películas y series.</p>
-      )}
-    </section>
+              </details>
+            </div>
+            {problem && <p role="alert">{problem}</p>}
+            {!current.items.length && (
+              <p>Añade películas y series desde «Guardar en listas» en cada ficha.</p>
+            )}
+            {current.items.map((ref, i) => {
+              const item = titles.find((t) => t.id === ref.id && t.kind === ref.kind);
+              return (
+                <div key={ref.kind + ref.id} className="list-row">
+                  <button
+                    disabled={!item}
+                    onClick={() => {
+                      if (item) open(item);
+                    }}
+                  >
+                    {item?.logo && (
+                      <img src={item.logo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                    )}
+                    <span>
+                      {item?.title ?? 'Título no disponible'}
+                      {item && (
+                        <small>
+                          {item.kind === 'movie' ? 'Película' : 'Serie'} {item.year}
+                        </small>
+                      )}
+                    </span>
+                  </button>
+                  <button
+                    disabled={!i}
+                    aria-label="Subir"
+                    onClick={() => {
+                      update({ ...current, items: move(current.items, i, i - 1) });
+                    }}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    disabled={i === current.items.length - 1}
+                    aria-label="Bajar"
+                    onClick={() => {
+                      update({ ...current, items: move(current.items, i, i + 1) });
+                    }}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    onClick={() => {
+                      update({ ...current, items: current.items.filter((x) => x !== ref) });
+                    }}
+                  >
+                    Quitar
+                  </button>
+                </div>
+              );
+            })}
+          </section>
+        ) : null}
+      </section>
+      {!current && children}
+    </>
   );
 }

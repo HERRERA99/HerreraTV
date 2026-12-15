@@ -1229,7 +1229,8 @@ describe.each([
     render(<App />);
     await card('Abismo');
     const page = within(await screen.findByRole('main', { name: 'Abismo' }));
-    const save = await page.findByRole('button', { name: 'Mi lista' });
+    fireEvent.click(await page.findByRole('button', { name: 'Guardar en listas' }));
+    const save = await page.findByRole('button', { name: 'Favoritos' });
     expect(save.querySelector('.reaction')).not.toHaveClass('on');
     save.focus();
     fireEvent.click(save);
@@ -1455,4 +1456,19 @@ it('groups simultaneous broadcasts and replaces rescheduled sports', async () =>
   await waitFor(() => {
     expect(called('play')[0]).toMatchObject({ request: { media: '2' } });
   });
+});
+
+it('keeps favorites and personal lists under one navigation entry', async () => {
+  render(<App />);
+  const nav = within(await screen.findByRole('navigation'));
+  expect(nav.queryByText('Mi lista')).toBeNull();
+  expect(nav.queryByText('Sagas')).toBeNull();
+  fireEvent.click(nav.getByText('Mis listas'));
+  const tabs = within(await screen.findByRole('group', { name: 'Listas' }));
+  expect(tabs.getByText('Favoritos')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.change(screen.getByLabelText('Nueva lista'), { target: { value: 'Para el finde' } });
+  fireEvent.click(screen.getByText('Crear lista'));
+  expect(await tabs.findByText(/Para el finde/)).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(tabs.getByText('Favoritos'));
+  expect(tabs.getByText(/Para el finde/)).toBeVisible();
 });

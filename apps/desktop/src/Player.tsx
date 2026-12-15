@@ -317,7 +317,7 @@ function Playback({
     try {
       await api.favorite(account, { ...item, favorite });
       mark(!favorite);
-      hint(favorite ? 'Quitado de Mi lista' : 'Añadido a Mi lista');
+      hint(favorite ? 'Quitado de Favoritos' : 'Añadido a Favoritos');
     } catch (e) {
       hint(message(e));
     }
@@ -677,7 +677,7 @@ function Playback({
           {caption && <small>{caption}</small>}
         </div>
         <Tool
-          title={favorite ? 'Quitar de Mi lista' : 'Añadir a Mi lista'}
+          title={favorite ? 'Quitar de Favoritos' : 'Añadir a Favoritos'}
           className="below end"
           active={favorite}
           onClick={() => void save()}

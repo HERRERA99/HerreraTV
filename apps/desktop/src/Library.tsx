@@ -2,7 +2,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Trophy,
-  ListPlus,
   Bookmark,
   CalendarDays,
   Clapperboard,
@@ -37,14 +36,14 @@ import { Presence } from './Presence';
 import { SourcePicker } from './Streams';
 
 const sections = {
-  lists: 'Mis listas',
   sports: 'Deportes',
   home: 'Inicio',
   guide: 'Guía',
   ...types,
+  favorites: 'Mis listas',
   settings: 'Ajustes',
 };
-type View = 'lists' | 'sports' | Filter | 'home' | 'guide' | 'settings';
+type View = 'sports' | Filter | 'home' | 'guide' | 'settings';
 const nav: [View, typeof Tv][] = [
   ['home', House],
   ['live', Tv],
@@ -52,7 +51,6 @@ const nav: [View, typeof Tv][] = [
   ['movie', Film],
   ['series', Clapperboard],
   ['sports', Trophy],
-  ['lists', ListPlus],
   ['favorites', Bookmark],
   ['recent', History],
   ['', Search],
@@ -168,6 +166,28 @@ export function Library({ profile, account, settings, offer, generation, notice,
       start: fromStart ? 0 : resumeAt(item),
     });
   }
+  const browse =
+    view === 'live' || view === 'guide' || view === 'settings' || view === 'sports' ? null : (
+      <Browse
+        key={navigation}
+        id={id}
+        remote={account.kind === 'xtream' || account.kind === 'stremio'}
+        seed={seed}
+        view={view}
+        revision={revision + generation}
+        active={!detail && !playing}
+        main={main}
+        scroll={(y) => {
+          if (main.current) main.current.scrollTop = y;
+        }}
+        visit={visit}
+        play={(item, items, listing) => void start(item, items, listing)}
+        navigate={navigate}
+        changed={() => {
+          reload((n) => n + 1);
+        }}
+      />
+    );
   return (
     <>
       <div className="shell" inert={!!playing}>
@@ -250,30 +270,14 @@ export function Library({ profile, account, settings, offer, generation, notice,
               revision={revision + generation}
               play={(e, items) => void start(e, items)}
             />
-          ) : view === 'lists' ? (
-            !detail && <CustomLists open={visit} revision={revision + generation} />
           ) : view === 'settings' ? (
             <section className="page">{settings}</section>
+          ) : view === 'favorites' ? (
+            <CustomLists open={visit} revision={revision + generation}>
+              {browse}
+            </CustomLists>
           ) : (
-            <Browse
-              key={navigation}
-              id={id}
-              remote={account.kind === 'xtream' || account.kind === 'stremio'}
-              seed={seed}
-              view={view}
-              revision={revision + generation}
-              active={!detail && !playing}
-              main={main}
-              scroll={(y) => {
-                if (main.current) main.current.scrollTop = y;
-              }}
-              visit={visit}
-              play={(item, items, listing) => void start(item, items, listing)}
-              navigate={navigate}
-              changed={() => {
-                reload((n) => n + 1);
-              }}
-            />
+            browse
           )}
         </main>
         {offer}
