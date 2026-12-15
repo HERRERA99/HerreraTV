@@ -122,12 +122,11 @@ const states = {
 };
 
 function draw() {
-  const ready = playing && (playing.state === 'playing' || playing.state === 'paused');
-  const paused = playing?.state === 'paused';
-  $('padToggle').disabled = !ready;
-  $('padToggle').classList.toggle('paused', paused);
-  $('padToggle').setAttribute('aria-label', paused ? 'Reproducir' : 'Pausar');
-  $('padToggle').lastElementChild.textContent = paused ? 'Reproducir' : 'Pausa';
+  const stopped = playing?.state === 'paused';
+  $('padToggle').disabled = !['playing', 'paused'].includes(playing?.state);
+  $('padToggle').classList.toggle('paused', stopped);
+  $('padToggle').setAttribute('aria-label', stopped ? 'Reproducir' : 'Pausar');
+  $('padToggle').lastElementChild.textContent = stopped ? 'Reproducir' : 'Pausa';
   if (!playing) {
     show('idle');
     return;
