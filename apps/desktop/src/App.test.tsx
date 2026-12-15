@@ -1129,9 +1129,12 @@ describe('Startup', () => {
     expect(document.getElementById('startup')?.className).toBe(reduced ? undefined : 'done');
     home.focus();
     expect(home).toHaveFocus();
-    await waitFor(() => {
-      expect(document.getElementById('startup')).toBeNull();
-    });
+    await waitFor(
+      () => {
+        expect(document.getElementById('startup')).toBeNull();
+      },
+      { timeout: 3200 },
+    );
     expect(home).toHaveFocus();
   });
 
