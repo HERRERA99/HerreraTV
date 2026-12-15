@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Trophy,
   Bookmark,
   CalendarDays,
   Clapperboard,
@@ -22,6 +23,7 @@ import {
   type Filter,
   type Listing,
 } from './api';
+import { Sports } from './Sports';
 import { Browse, type Seed } from './Browse';
 import { useRemoteLink } from './remote';
 import { TitlePage } from './TitlePage';
@@ -32,14 +34,21 @@ import { Player, type Queue } from './Player';
 import { Presence } from './Presence';
 import { SourcePicker } from './Streams';
 
-const sections = { home: 'Inicio', guide: 'Guía', ...types, settings: 'Ajustes' };
-type View = Filter | 'home' | 'guide' | 'settings';
+const sections = {
+  sports: 'Deportes',
+  home: 'Inicio',
+  guide: 'Guía',
+  ...types,
+  settings: 'Ajustes',
+};
+type View = 'sports' | Filter | 'home' | 'guide' | 'settings';
 const nav: [View, typeof Tv][] = [
   ['home', House],
   ['live', Tv],
   ['guide', CalendarDays],
   ['movie', Film],
   ['series', Clapperboard],
+  ['sports', Trophy],
   ['favorites', Bookmark],
   ['recent', History],
   ['', Search],
@@ -225,6 +234,12 @@ export function Library({ profile, account, settings, offer, generation, notice,
               revision={revision + generation}
               active={!playing}
               play={(item, items, listing) => void start(item, items, listing)}
+            />
+          ) : view === 'sports' ? (
+            <Sports
+              id={id}
+              revision={revision + generation}
+              play={(e, items) => void start(e, items)}
             />
           ) : view === 'settings' ? (
             <section className="page">{settings}</section>

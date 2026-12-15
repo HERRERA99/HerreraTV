@@ -1415,3 +1415,44 @@ describe('Phone remote', () => {
     expect(called('play')).toHaveLength(2);
   });
 });
+
+it('reveals only the requested unwatched episode', async () => {
+  prefer({ spoilers: true });
+  render(<App />);
+  await card('Faro');
+  const buttons = await screen.findAllByText('Mostrar detalles');
+  expect(screen.queryByText('Capítulo 1')).toBeNull();
+  const first = buttons[0];
+  if (!first) throw new Error('Missing reveal button');
+  fireEvent.click(first);
+  expect(screen.getByText('Capítulo 1')).toBeVisible();
+  expect(screen.queryByText('Capítulo 2')).toBeNull();
+});
+
+it('groups simultaneous broadcasts and replaces rescheduled sports', async () => {
+  const start = Math.floor(Date.now() / 1000) - 60;
+  let title = 'NBA · Final';
+  serve((command, args) => {
+    if (command === 'browse' && listing(args).kind === 'live')
+      return { items: channels, total: 2, categories: [] };
+    if (command === 'timetable')
+      return channels.map((c) => ({
+        id: c.id,
+        items: [{ title, start, stop: start + 3600, description: null }],
+      }));
+    return undefined;
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Deportes' }));
+  expect(await screen.findAllByText(title)).toHaveLength(1);
+  expect(screen.getByText('Ver Uno')).toBeVisible();
+  expect(screen.getByText('Ver Dos')).toBeVisible();
+  title = 'Tenis · Semifinal';
+  fireEvent.click(screen.getByText('Actualizar'));
+  expect(await screen.findByText(title)).toBeVisible();
+  expect(screen.queryByText('NBA · Final')).toBeNull();
+  fireEvent.click(screen.getByText('Ver Dos'));
+  await waitFor(() => {
+    expect(called('play')[0]).toMatchObject({ request: { media: '2' } });
+  });
+});
