@@ -1203,3 +1203,22 @@ fn upgrade_to_corrections_keeps_the_guide_and_activity() -> Result<()> {
     assert_eq!(shown(&upgraded, &key)?, (Some("On one".into()), true));
     Ok(())
 }
+
+#[test]
+fn profiles_isolate_activity_and_guest_discards_it() -> Result<()> {
+    let temp = temporary()?;
+    let db = &temp.0;
+    let id = db.save(None, "Home", &source(), &[item("movie", "1")])?.id;
+    db.favorite(id, "movie", "1", true)?;
+    let other = db.for_profile(1)?;
+    other.progress(id, "movie", "1", 14., 60.)?;
+    let guest = db.for_profile(-1)?;
+    guest.progress(id, "movie", "1", 27., 60.)?;
+    assert_eq!(guest.title(id, "movie", "1")?.position, 27.);
+    assert_eq!(db.for_profile(-1)?.title(id, "movie", "1")?.position, 0.);
+    assert!(db.title(id, "movie", "1")?.favorite);
+    assert!(!other.title(id, "movie", "1")?.favorite);
+    assert_eq!(db.title(id, "movie", "1")?.position, 0.);
+    assert_eq!(db.for_profile(1)?.title(id, "movie", "1")?.position, 14.);
+    Ok(())
+}

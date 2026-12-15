@@ -143,3 +143,15 @@
   font-size: 14px;
   padding: 9px 13px;
 }
+
+.profiles .actions {
+  flex-wrap: wrap;
+}
+.profiles button[aria-pressed='true'] {
+  background: var(--action);
+  opacity: 1;
+}
+.profiles button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

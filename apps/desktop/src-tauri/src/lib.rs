@@ -45,6 +45,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             catalog::accounts,
+            catalog::select_profile,
             catalog::activate,
             catalog::connect,
             catalog::inspect_addon,

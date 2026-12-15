@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // YouTube plays in its own frame. The page drives it with the messages of the IFrame API, so
 // no script from YouTube runs here. Nothing about a trailer reaches the viewing history.
+import { profileKey, personalStorage } from './preferences';
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
 import { ExternalLink, Pause, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
 import './trailer.css';
@@ -88,7 +89,7 @@ export function Trailer({
       return;
     }
     if (event === 'onReady') {
-      command('setVolume', Number(localStorage.getItem('volume') ?? 65));
+      command('setVolume', Number(personalStorage().getItem(profileKey('volume')) ?? 65));
       for (const name of ['onError', 'onStateChange']) command('addEventListener', name);
     }
     start(true);

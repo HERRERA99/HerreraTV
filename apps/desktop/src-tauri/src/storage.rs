@@ -411,8 +411,16 @@ fn episodes(db: &Connection, id: i64, series: &str) -> Result<Vec<Entry>> {
         .map_err(database)
 }
 
+struct Guest {
+    uri: String,
+    // Keep the shared in-memory database alive only for this guest session.
+    _connection: std::sync::Mutex<Connection>,
+}
+
 #[derive(Clone)]
 pub(crate) struct Store {
+    guest: Option<std::sync::Arc<Guest>>,
+    profile: i32,
     file: PathBuf,
 }
 
@@ -421,7 +429,11 @@ impl Store {
         if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent).map_err(|_| "database")?;
         }
-        let store = Self { file: file.into() };
+        let store = Self {
+            file: file.into(),
+            profile: 0,
+            guest: None,
+        };
         let mut db = store.connect()?;
         db.pragma_update(None, "journal_mode", "WAL")
             .map_err(database)?;
@@ -478,7 +490,75 @@ impl Store {
         db.busy_timeout(Duration::from_secs(10)).map_err(database)?;
         db.pragma_update(None, "foreign_keys", true)
             .map_err(database)?;
+        if self.profile != 0 {
+            let table = self.activity_table();
+            if let Some(guest) = &self.guest {
+                db.execute("ATTACH DATABASE ?1 AS guest", [&guest.uri])
+                    .map_err(database)?;
+            }
+            db.execute_batch(&format!(
+                "CREATE TEMP VIEW activity AS SELECT rowid,* FROM {table}"
+            ))
+            .map_err(database)?;
+        }
         Ok(db)
+    }
+
+    fn activity_table(&self) -> String {
+        match self.profile {
+            0 => "activity".into(),
+            -1 => "guest.activity_data".into(),
+            id => format!("activity_{id}"),
+        }
+    }
+
+    pub(crate) fn for_profile(&self, profile: i32) -> Result<Self> {
+        if profile < -1 {
+            return Err("invalid");
+        }
+        let guest = if profile == -1 {
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            let uri = format!(
+                "file:htv-guest-{}?mode=memory&cache=shared",
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            );
+            let connection = Connection::open(&uri).map_err(database)?;
+            connection
+                .execute_batch(
+                    "CREATE TABLE activity_data(
+              account INTEGER NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,
+              favorite INTEGER NOT NULL DEFAULT 0,position REAL NOT NULL DEFAULT 0,
+              duration REAL NOT NULL DEFAULT 0,played INTEGER,hidden INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY(account,kind,id)) STRICT;",
+                )
+                .map_err(database)?;
+            Some(std::sync::Arc::new(Guest {
+                uri,
+                _connection: std::sync::Mutex::new(connection),
+            }))
+        } else {
+            None
+        };
+        let store = Self {
+            guest,
+            file: self.file.clone(),
+            profile,
+        };
+        if profile > 0 {
+            let table = store.activity_table();
+            Connection::open(&self.file)
+                .map_err(database)?
+                .execute_batch(&format!(
+                    "CREATE TABLE IF NOT EXISTS {table} (
+              account INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+              kind TEXT NOT NULL,id TEXT NOT NULL,favorite INTEGER NOT NULL DEFAULT 0,
+              position REAL NOT NULL DEFAULT 0,duration REAL NOT NULL DEFAULT 0,
+              played INTEGER,hidden INTEGER NOT NULL DEFAULT 0,
+              PRIMARY KEY(account,kind,id)) STRICT;"
+                ))
+                .map_err(database)?;
+        }
+        Ok(store)
     }
 
     pub(crate) fn accounts(&self) -> Result<Vec<Account>> {

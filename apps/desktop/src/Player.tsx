@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // libmpv draws on a native surface behind this transparent page. See ADR-0002.
+import { profileKey, personalStorage } from './preferences';
 import { LiveQueue } from './Channels';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -93,7 +94,8 @@ function prefersTrack(kind: Track['kind'], lang: string, off: boolean) {
   else if (code && kind === 'sub') read = playerCodes(code);
   else if (code) heard = playerCodes(code);
 }
-const storedVolume = () => Math.min(100, Math.max(0, Number(localStorage.getItem('volume') ?? 65)));
+const storedVolume = () =>
+  Math.min(100, Math.max(0, Number(personalStorage().getItem(profileKey('volume')) ?? 65)));
 
 function control(session: number, action: string, value?: number) {
   return invoke<Status | null>('control', { action, session, value });
@@ -295,7 +297,7 @@ function Playback({
     const value = Math.round(Math.min(100, Math.max(0, n)));
     wake();
     setVolume(value);
-    localStorage.setItem('volume', String(value));
+    personalStorage().setItem(profileKey('volume'), String(value));
     if (feedback) show(value ? (value < 50 ? Volume1 : Volume2) : VolumeX, String(value) + '%');
     if (muted && value) {
       silenced = false;

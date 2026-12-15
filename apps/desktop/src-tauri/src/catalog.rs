@@ -23,6 +23,7 @@ use tokio::sync::OnceCell;
 type Result<T> = std::result::Result<T, &'static str>;
 pub(super) struct Library {
     file: PathBuf,
+    profile: Mutex<Option<Arc<Store>>>,
     db: OnceCell<Arc<Store>>,
     // Serialize catalog replacements and deletes, but let reads proceed during downloads.
     writer: Arc<Mutex<()>>,
@@ -32,6 +33,7 @@ impl Library {
     pub(super) fn new(file: PathBuf) -> Self {
         Self {
             file,
+            profile: Mutex::default(),
             db: OnceCell::new(),
             writer: Arc::default(),
             guide: Arc::default(),
@@ -41,12 +43,23 @@ impl Library {
     /// one takes a while, and everyone else waits for it. A failure is not kept, so the next
     /// call tries again.
     pub(super) async fn store(&self) -> Result<Arc<Store>> {
+        if let Some(store) = self.profile.lock().map_err(|_| "database")?.clone() {
+            return Ok(store);
+        }
         let open = || {
             let file = self.file.clone();
             background(move || Store::open(&file).map(Arc::new))
         };
         self.db.get_or_try_init(open).await.cloned()
     }
+}
+
+#[tauri::command]
+pub(super) async fn select_profile(state: State<'_, Library>, profile: i32) -> Result<()> {
+    let db = state.store().await?;
+    let selected = background(move || db.for_profile(profile)).await?;
+    *state.profile.lock().map_err(|_| "database")? = Some(Arc::new(selected));
+    Ok(())
 }
 
 async fn background<T: Send + 'static>(
