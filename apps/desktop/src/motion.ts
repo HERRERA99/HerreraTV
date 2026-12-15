@@ -15,8 +15,10 @@ export function uncover() {
     mark.remove();
     return;
   }
+  const hold = Math.max(0, 2250 - performance.now());
+  mark.style.setProperty('--hold', String(hold) + 'ms');
   mark.classList.add('done');
   setTimeout(() => {
     mark.remove();
-  }, 200);
+  }, hold + 350);
 }

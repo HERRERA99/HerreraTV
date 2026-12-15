@@ -10,20 +10,75 @@
   pointer-events: none;
 }
 #startup img {
-  width: clamp(88px, 15vh, 144px);
-  animation: mark 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  width: clamp(100px, 18vh, 180px);
+  animation: mark 2.25s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+#startup::before,
+#startup::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 2%,
+      #f3122466 2.1%,
+      #ff7b470f 2.5%,
+      transparent 3.2% 5%
+    ),
+    linear-gradient(90deg, #680621, #fa1526 46%, #ffbc80 50%, #df1239 54%, #290227);
+  mask-image: radial-gradient(ellipse closest-side, #000, transparent);
+  animation: beams 2.35s both;
+}
+#startup::after {
+  mix-blend-mode: screen;
+  animation-delay: 0.12s;
+  filter: blur(12px);
 }
 #startup.done {
-  opacity: 0;
-  transition: opacity 0.18s ease-out;
+  animation: uncover 0.33s var(--hold) forwards;
 }
-@keyframes mark {
-  from {
+@keyframes uncover {
+  to {
     opacity: 0;
-    transform: scale(0.9);
   }
 }
-
+@keyframes beams {
+  0%,
+  32% {
+    opacity: 0;
+    transform: scale(0.002, 0.25);
+  }
+  52% {
+    opacity: 0.95;
+    transform: scale(0.2, 1.8);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4, 2);
+  }
+}
+@keyframes mark {
+  0% {
+    opacity: 0;
+    transform: scale(0.68);
+    clip-path: inset(100% 0 0);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: inset(0);
+  }
+  58% {
+    transform: scale(1.16);
+    filter: drop-shadow(0 0 24px #fa1727);
+  }
+  100% {
+    transform: scale(1);
+    filter: none;
+  }
+}
 /* What React adds below the mark while the library opens. */
 .startup {
   position: fixed;
@@ -76,11 +131,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #startup img {
+  #startup img,
+  #startup::before,
+  #startup::after {
     animation: none;
   }
   #startup.done {
-    transition: none;
+    animation: none;
   }
   .startup .line {
     display: none;
