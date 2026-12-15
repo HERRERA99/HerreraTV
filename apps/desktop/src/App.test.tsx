@@ -1439,7 +1439,10 @@ it('groups simultaneous broadcasts and replaces rescheduled sports', async () =>
     if (command === 'timetable')
       return channels.map((c) => ({
         id: c.id,
-        items: [{ title, start, stop: start + 3600, description: null }],
+        items: [
+          { title, start, stop: start + 3600, description: null },
+          { title: 'F1 · Carrera', start: start + 3600, stop: start + 7200, description: null },
+        ],
       }));
     return undefined;
   });
@@ -1447,6 +1450,10 @@ it('groups simultaneous broadcasts and replaces rescheduled sports', async () =>
   fireEvent.click(await screen.findByRole('button', { name: 'Deportes' }));
   expect(await screen.findAllByText(title)).toHaveLength(1);
   expect(screen.getByText('Ver Uno')).toBeVisible();
+  expect(screen.getByText('F1 · Carrera')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Motor' }));
+  expect(screen.queryByText(title)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
   expect(screen.getByText('Ver Dos')).toBeVisible();
   title = 'Tenis · Semifinal';
   fireEvent.click(screen.getByText('Actualizar'));
