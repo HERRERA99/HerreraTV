@@ -1492,7 +1492,7 @@ describe('TV server', () => {
     networks: [{ address: '192.168.1.20', name: 'Wi-Fi' }],
     name: 'HerreraTV (SALON)',
     quality: 'high',
-    ffmpeg: true,
+    ffmpeg: 'bundled',
     pipeline: null,
     probing: false,
     sound: null,
@@ -1534,9 +1534,11 @@ describe('TV server', () => {
   });
 
   it('says when FFmpeg is missing', async () => {
-    serve((command) => (command === 'cast_status' ? { ...off, ffmpeg: false } : undefined));
+    serve((command) => (command === 'cast_status' ? { ...off, ffmpeg: null } : undefined));
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
-    expect(await screen.findByText(/Falta FFmpeg/)).toBeVisible();
+    expect(await screen.findByText(/No se encuentra FFmpeg/)).toHaveTextContent(
+      'reinstala la aplicación',
+    );
   });
 });

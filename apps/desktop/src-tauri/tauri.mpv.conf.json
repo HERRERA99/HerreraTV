@@ -1,5 +1,9 @@
 {
   "bundle": {
-    "resources": { "../../../vendor/mpv/libmpv-2.dll": "libmpv-2.dll" }
+    "resources": {
+      "../../../vendor/mpv/libmpv-2.dll": "libmpv-2.dll",
+      "../../../vendor/ffmpeg/bin/ffmpeg.exe": "ffmpeg/ffmpeg.exe",
+      "../../../vendor/ffmpeg/LICENSE": "ffmpeg/LICENSE.txt"
+    }
   }
 }
