@@ -1,6 +1,6 @@
 # HerreraTV Desktop specification
 
-[Roadmap](ROADMAP.md) · [Implementation status](FEATURES.md) · [Planned features](PLANNED-FEATURES.md) · [Architecture](adr/README.md)
+[Roadmap](ROADMAP.md) · [Implementation status](FEATURES.md) · [Planned features](PLANNED-FEATURES.md) · [Architecture](ARCHITECTURE.md) · [Decisions](adr/README.md) · [User guide](guide/README.md)
 
 ## Product
 
@@ -80,7 +80,7 @@ profile. On upgrade, migrate existing personal data into the default profile.
 ## Desktop implementation
 
 React → Tauri IPC → `htv-api` → `htv-core`. The shell wires Windows adapters, including
-`htv-player`. Keep parsing and domain rules portable. Extract source, guide or storage
+`htv-player`. [ARCHITECTURE.md](ARCHITECTURE.md) describes the result in detail. Keep parsing and domain rules portable. Extract source, guide or storage
 crates when their first implementations need a boundary. No Android build is required.
 [Platform plan](adr/0006-platforms.md) · [Visual system](DESIGN.md).
 

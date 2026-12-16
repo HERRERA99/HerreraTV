@@ -1,6 +1,6 @@
 # Desktop visual system
 
-![Adding a source](../assets/desktop.jpg)
+![The home screen](../assets/desktop.jpg)
 
 The welcome artwork is original. Posters and logos come from the provider, with an icon and
 the title as fallback.
@@ -11,12 +11,16 @@ The Windows installer and executable use the generated assets.
 
 | CSS token | Color | Use |
 |---|---|---|
-| `--canvas` | #090909 | Main background and native window |
-| `--surface` | #181818 | Menus and elevated panels |
-| `--accent` | #F31224 | Mark, active indicators and progress |
-| `--action` | #C9091B | Primary buttons with white labels |
-| `--text` | #FAFAFA | Titles, text and focus rings |
-| `--muted` | #B6B6B6 | Metadata and secondary labels |
+| `--canvas` | #232323 | Main background |
+| `--surface` | #2D2D2D | Menus and elevated panels |
+| `--accent` | #E50914 | Active indicators and progress |
+| `--action` | `var(--accent)` | Primary buttons with white labels (#C60811 on hover) |
+| `--text` | #FFFFFF | Titles, text and focus rings |
+| `--muted` | #C4C4C4 | Metadata and secondary labels |
+
+The tokens live in `apps/desktop/src/styles.css`. The native window starts at #090909
+(`tauri.conf.json`) and turns transparent so the video can show behind the page. The mark in
+`assets/logo.svg` uses #F31224 on #090909.
 
 Use Segoe UI Variable with system fallbacks. Keep red for emphasis. Pair selection with
 shape, text or a marker. Keep focus visible independently of selection. Check the
@@ -44,6 +48,15 @@ initializes and hands off as soon as the first screen is usable.
 preserving focus, reading order and response times. Both follow the system's reduced-motion
 preference. Move only `opacity` and `transform`, stay under 0.3 s and keep the rules in
 `motion.css`, which loads last.
+
+## Screenshots, animation and social preview
+
+Screenshots in `assets/` use the synthetic provider of `scripts/live-player.mjs`. The README
+animations (`assets/demo.en.gif`, `assets/demo.es.gif`) come from the
+[demo catalog](../apps/desktop/demo/README.md) with `node scripts/record-demo.mjs`.
+
+`assets/social-preview.png` (1280 × 640) is the image shown when the repository is shared. Upload
+it in **Settings → General → Social preview** on GitHub after changing it.
 
 ## Regenerate Windows assets
 

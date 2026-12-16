@@ -32,6 +32,9 @@ so additional details load again on the next visit. M3U pages use local data onl
 | `app_info`, `update_status`, `check_update`, `automatic_updates`, `install_update`, `open_releases` | Version and [updates](0009-updates.md) |
 | `remote_status`, `remote_start`, `remote_stop`, `remote_code`, `remote_revoke`, `remote_playing` | [Phone remote](0010-phone-remote.md) |
 
+The table lists the original commands. [ARCHITECTURE.md](../ARCHITECTURE.md#ipc-reference) keeps
+the complete, current list.
+
 `play` returns the interchangeable sources of a channel, the chosen one first, so the page can
 name them. `control` refers to them by position. `open_link` receives a media ID and a site.
 Rust builds the address from validated identifiers, so the page cannot open arbitrary URLs.
