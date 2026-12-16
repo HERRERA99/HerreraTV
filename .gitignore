@@ -30,6 +30,14 @@ apps/desktop/src-tauri/binaries/
 !.env.example
 *.pem
 *.key
+*.pfx
+*.p12
+# Updater signing keys generated outside the repository (CONTRIBUTING.md → Releases)
+.tauri/
+# Personal playlists can carry provider credentials in their URLs. Fixtures belong in
+# tests and use invented hosts; add them with `git add -f`.
+*.m3u
+*.m3u8
 
 # Logs
 *.log

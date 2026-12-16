@@ -136,6 +136,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  secrets:
+    # Fails when a commit adds something that looks like a credential: a provider URL with a
+    # password, a token or a private key. Scans the full history of the pushed commits.
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+
   spelling:
     name: Spelling
     runs-on: ubuntu-latest
@@ -148,7 +163,7 @@ jobs:
   ci-success:
     name: CI success
     if: always()
-    needs: [rust, portable, deny, web, desktop, spelling]
+    needs: [rust, portable, deny, web, desktop, secrets, spelling]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
