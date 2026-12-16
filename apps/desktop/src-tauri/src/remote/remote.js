@@ -148,6 +148,23 @@ function draw() {
   $('previous').disabled = !canBack;
   $('next').disabled = !canNext;
   $('previous').parentElement.hidden = !live && !canBack && !canNext;
+  $('fullscreen').setAttribute('aria-pressed', String(!!playing.fullscreen));
+  $('fullscreen').lastElementChild.textContent = playing.fullscreen
+    ? 'Salir de pantalla completa'
+    : 'Pantalla completa';
+  const sources = (playing.sources ?? []).map((label, id) => ({
+    id,
+    label,
+    selected: id === playing.source,
+  }));
+  offer('source', sources, sources.length > 1);
+  offer('audio', playing.audio ?? [], (playing.audio ?? []).length > 1);
+  const subtitles = playing.subtitles ?? [];
+  offer(
+    'subtitles',
+    [{ id: -1, label: 'Desactivados', selected: !subtitles.some((t) => t.selected) }, ...subtitles],
+    subtitles.length > 0,
+  );
   $('mute').classList.toggle('off', muted);
   $('mute').setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar');
   if (Date.now() > held.seek) {
@@ -160,6 +177,26 @@ function draw() {
     $('level').textContent = Math.round(volume);
   }
   show('controls');
+}
+// A picker keeps its options while they stay the same, so an open one is not reset.
+const offered = {};
+function offer(name, choices, shown) {
+  $(name + 'Pick').hidden = !shown;
+  const select = $(name);
+  const key = JSON.stringify(choices.map((c) => [c.id, c.label]));
+  if (offered[name] !== key) {
+    offered[name] = key;
+    select.replaceChildren(
+      ...choices.map((choice) => {
+        const option = document.createElement('option');
+        option.value = String(choice.id);
+        option.textContent = choice.label;
+        return option;
+      }),
+    );
+  }
+  const current = choices.find((c) => c.selected);
+  if (current && Date.now() > (held[name] ?? 0)) select.value = String(current.id);
 }
 function place(position) {
   $('position').textContent = clock(position);
@@ -274,6 +311,12 @@ document.addEventListener('pointercancel', () => {
   release();
   swipe = null;
 });
+$('fullscreen').addEventListener('click', () => void send('fullscreen'));
+for (const select of document.querySelectorAll('[data-choose]'))
+  select.addEventListener('change', () => {
+    held[select.id] = Date.now() + 2000;
+    void send(select.dataset.choose, Number(select.value));
+  });
 $('mute').addEventListener('click', () => {
   if (playing) void send('mute', playing.muted ? 0 : 1);
 });

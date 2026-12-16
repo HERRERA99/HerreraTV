@@ -367,3 +367,43 @@ input[type='range'] {
     transform: none;
   }
 }
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.options button {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.options button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.options [aria-pressed='true'] .enter,
+.options [aria-pressed='false'] .leave {
+  display: none;
+}
+.options label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+}
+.options select {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #242427;
+  color: white;
+  font: inherit;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}

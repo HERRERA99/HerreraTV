@@ -57,7 +57,13 @@ import { reportFailure } from './links';
 import { Airing, Schedule, SourceList } from './LivePanels';
 import { preferences } from './preferences';
 import { Presence, Reaction } from './Presence';
-import { onCommand, useRemoteStatus, type RemoteCommand, type RemotePlaying } from './remote';
+import {
+  onCommand,
+  useRemoteStatus,
+  type RemoteChoice,
+  type RemoteCommand,
+  type RemotePlaying,
+} from './remote';
 import { diagnose, switched, type Status } from './stream';
 import { HealthIcon, StreamStats, type Reading } from './StreamStats';
 import './player.css';
@@ -268,6 +274,18 @@ function Playback({
     if (index === status?.source) return;
     update((s) => s && { ...s, source: index, state: 'reconnecting' });
     action('source', index);
+  }
+  function pick(kind: Track['kind'], id: number) {
+    const tracks = status?.tracks ?? [];
+    prefersTrack(kind, tracks.find((t) => t.kind === kind && t.id === id)?.lang ?? '', id < 0);
+    update(
+      (s) =>
+        s && {
+          ...s,
+          tracks: s.tracks.map((t) => (t.kind === kind ? { ...t, selected: t.id === id } : t)),
+        },
+    );
+    action(kind, id);
   }
   function goBack() {
     if (previous && live && previous.item.kind === 'live') change(previous);
@@ -571,6 +589,12 @@ function Playback({
     else if (name === 'jump') jump(value ?? 0);
     else if (name === 'next' && canNext) void step(1);
     else if (name === 'previous' && canBack) void step(-1);
+    else if (name === 'fullscreen') toggleFull();
+    else if (name === 'source' && value !== null && value < sources.length) {
+      wake();
+      choose(value);
+    } else if (name === 'audio' && value !== null) pick('audio', value);
+    else if (name === 'subtitles' && value !== null) pick('sub', value);
   });
   useEffect(
     () =>
@@ -593,6 +617,11 @@ function Playback({
     canSeek,
     canNext,
     canBack,
+    fullscreen: full,
+    sources: sources.slice(0, 30).map((s) => s.label.slice(0, 80)),
+    source: status?.source ?? 0,
+    audio: choices(status?.tracks ?? [], 'audio'),
+    subtitles: choices(status?.tracks ?? [], 'sub'),
   } satisfies RemotePlaying);
   useEffect(() => {
     if (remote) void api.remotePlaying(JSON.parse(shared) as RemotePlaying).catch(() => undefined);
@@ -764,7 +793,7 @@ function Playback({
             }}
           />
         ) : panel === 'tracks' ? (
-          <Tracks tracks={status?.tracks ?? []} select={action} changed={update} />
+          <Tracks tracks={status?.tracks ?? []} pick={pick} />
         ) : panel === 'settings' ? (
           <section className="panel popover" aria-label="Ajustes de reproducción">
             {!live && (
@@ -1043,28 +1072,23 @@ function Playback({
   );
 }
 
+/** The tracks as the phone lists them. */
+function choices(tracks: Track[], kind: Track['kind']): RemoteChoice[] {
+  return tracks
+    .filter((t) => t.kind === kind)
+    .slice(0, 40)
+    .map((t, i) => ({ id: t.id, label: trackName(t, i).slice(0, 80), selected: t.selected }));
+}
+
 function Tracks({
   tracks,
-  select,
-  changed,
+  pick,
 }: {
   tracks: Track[];
-  select: (name: string, id: number) => void;
-  changed: (update: (s: Status | null) => Status | null) => void;
+  pick: (kind: Track['kind'], id: number) => void;
 }) {
   const audio = tracks.filter((t) => t.kind === 'audio');
   const subtitles = tracks.filter((t) => t.kind === 'sub');
-  function pick(kind: Track['kind'], id: number) {
-    prefersTrack(kind, tracks.find((t) => t.kind === kind && t.id === id)?.lang ?? '', id < 0);
-    changed(
-      (s) =>
-        s && {
-          ...s,
-          tracks: s.tracks.map((t) => (t.kind === kind ? { ...t, selected: t.id === id } : t)),
-        },
-    );
-    select(kind, id);
-  }
   return (
     <section className="panel popover" aria-label="Audio y subtítulos">
       <div>
