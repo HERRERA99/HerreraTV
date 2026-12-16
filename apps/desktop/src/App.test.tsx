@@ -1595,6 +1595,37 @@ describe('Phone remote on other screens', () => {
   });
 });
 
+it('writes from the phone keyboard into the search box', async () => {
+  const film = entry({ title: 'Abismo' });
+  serve((command, args) => {
+    if (command !== 'browse') return undefined;
+    const { kind, query } = listing(args);
+    return kind === 'movie' && query
+      ? { items: [film], total: 1, categories: [] }
+      : { items: [], total: 0, categories: [] };
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Buscar' }));
+  const box = await screen.findByLabelText<HTMLInputElement>('Buscar títulos');
+  const last = () => called('remote_screen').at(-1)?.screen as { field: unknown };
+  await waitFor(() => {
+    expect(last().field).toEqual({ label: 'Buscar títulos', value: '' });
+  });
+  await act(() => emit('remote', { type: 'text', text: 'Abis' }));
+  expect(box.value).toBe('Abis');
+  await screen.findByRole('region', { name: 'Películas · 1' });
+  await waitFor(() => {
+    expect(last().field).toEqual({ label: 'Buscar títulos', value: 'Abis' });
+  });
+  // Away from a text field, the phone has nothing to write into.
+  box.blur();
+  await waitFor(() => {
+    expect(last().field).toBeNull();
+  });
+  await act(() => emit('remote', { type: 'text', text: 'Otra' }));
+  expect(box.value).toBe('Abis');
+});
+
 describe('TV server', () => {
   const off = {
     address: null,

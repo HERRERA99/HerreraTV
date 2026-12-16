@@ -76,7 +76,11 @@ interface BrowseRequest {
   query: string;
   offset: number;
 }
-type Notice = BrowseRequest | { type: 'changed' } | ({ type: 'command' } & RemoteCommand);
+type Notice =
+  | BrowseRequest
+  | { type: 'changed' }
+  | { type: 'text'; text: string }
+  | ({ type: 'command' } & RemoteCommand);
 
 let status: RemoteStatus | null = null;
 const listeners = new Set<() => void>();
@@ -107,6 +111,30 @@ const actionLabel = (e: HTMLElement) =>
   ([e.dataset.remoteAction, e.getAttribute('aria-label'), e.textContent].find(Boolean) ?? '')
     .replace(/\s+/g, ' ')
     .trim();
+
+const TYPED =
+  'input:is(:not([type]), [type=text], [type=search], [type=email], [type=url]):not([readonly], :disabled), textarea:not([readonly], :disabled)';
+
+/** The text field with the focus, which the phone keyboard can write into. */
+function typedField() {
+  const active = document.activeElement;
+  const text = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+  return text && active.matches(TYPED) ? active : null;
+}
+const fieldLabel = (field: HTMLInputElement | HTMLTextAreaElement) =>
+  [field.getAttribute('aria-label'), field.placeholder, field.labels?.[0]?.textContent, 'Texto']
+    .find(Boolean)
+    ?.replace(/\s+/g, ' ')
+    .trim() ?? 'Texto';
+
+/** Write the phone's text into the focused field as if it had been typed there. */
+export function typeText(text: string) {
+  const field = typedField();
+  if (!field || field.value === text) return;
+  // React watches the property of the field itself, so set it through the prototype.
+  Reflect.set(Object.getPrototypeOf(field) as object, 'value', text, field);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
 
 let obey: ((command: RemoteCommand) => void) | null = null;
 /** Receive the commands while a player is open. */
@@ -200,6 +228,8 @@ export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, gene
           target?.click();
         } else if (payload.action !== 'navigate') obey?.(payload);
         else if (name) press(name, !!obey);
+      } else if (payload.type === 'text') {
+        typeText(payload.text);
       } else if (payload.type === 'browse') {
         void browse(payload)
           .catch(() => null)
@@ -217,19 +247,27 @@ export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, gene
     let sent = '';
     let timer = 0;
     const report = () => {
-      const screen = { actions: mainActions().map(actionLabel) };
+      const field = typedField();
+      const screen = {
+        actions: mainActions().map(actionLabel),
+        field: field ? { label: fieldLabel(field), value: field.value } : null,
+      };
       const text = JSON.stringify(screen);
       if (text === sent || !alive) return;
       sent = text;
       void invoke('remote_screen', { screen }).catch(() => undefined);
     };
-    const observer = new MutationObserver(() => {
+    const later = () => {
       if (timer) return;
       timer = window.setTimeout(() => {
         timer = 0;
         report();
       }, 150);
-    });
+    };
+    const observer = new MutationObserver(later);
+    // The focus and what is typed do not change the document.
+    for (const name of ['focusin', 'focusout', 'input'] as const)
+      document.addEventListener(name, later);
     observer.observe(document.body, {
       subtree: true,
       childList: true,
@@ -243,6 +281,8 @@ export function useRemoteLink(start: (item: Entry, items: Entry[]) => void, gene
       choices.clear();
       stop?.();
       observer.disconnect();
+      for (const name of ['focusin', 'focusout', 'input'] as const)
+        document.removeEventListener(name, later);
       clearTimeout(timer);
     };
   }, [generation, safe]);

@@ -20,6 +20,7 @@ one by hand over them. The library, the accounts and the settings are kept.
 - A warning in **Mando desde el móvil** and **Enviar a la TV** when Windows treats the network as public or its firewall blocks HerreraTV, with the steps to follow, a button to the network settings and an optional fix that Windows asks to confirm as administrator. Nothing changes until you press it.
 - **Buscar** is a section like Movies and Series: results show their artwork in a row for movies, series and channels, **Ver todo** opens one kind with the same filters as its catalog, recent searches stay one click away, and the arrow keys move from the search box to the results.
 - The phone remote shows the main actions of the screen, such as **Reproducir** and **Tráiler** on a title page, as buttons under the arrows.
+- Write from the phone keyboard. When a text field such as the search box has the focus, the phone remote shows a field that sends what you type as you type it.
 - Watch trailers inside the title page, with keyboard controls. They stay out of the history. A trailer that cannot play here opens in YouTube.
 - The HerreraTV mark appears from the first moment of a launch. A slow launch explains what it is doing, and a failed one can be retried without closing the window.
 - Short animations confirm navigation, saving and panels. The focus returns to where it was after closing a panel, and everything follows the reduced motion setting of Windows.
