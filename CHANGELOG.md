@@ -28,6 +28,7 @@ one by hand over them. The library, the accounts and the settings are kept.
 
 ### Changed
 
+- The launch animation shows only the H with its play sign, without the square and the red light behind it.
 - The welcome picture is a WebP of 130 KB instead of a PNG of 2 MB, so the first screen opens sooner.
 - Provider prefixes and grouped format labels are cleaned up. Original names stay searchable.
 - Faster now and next listings in large libraries.
