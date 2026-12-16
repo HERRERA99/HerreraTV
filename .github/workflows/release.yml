@@ -15,9 +15,46 @@ concurrency:
 
 # Actions are pinned to commits and nothing is cached, because these files reach every user.
 jobs:
+  # Fails in seconds, before the long build, when the signing setup is incomplete.
+  preflight:
+    name: Check the signing setup
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Check the version, the changelog and the public key
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: node scripts/release.mjs check "$TAG"
+
+      # Only tells whether they exist. Their values never reach this job's commands.
+      - name: Check the signing secrets
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+        run: |
+          if [ "$HAS_KEY" != true ]; then
+            echo "::error::The release environment has no TAURI_SIGNING_PRIVATE_KEY secret. See Releases in CONTRIBUTING.md"
+            exit 1
+          fi
+          if [ "$HAS_PASSWORD" != true ]; then
+            echo "::warning::The release environment has no TAURI_SIGNING_PRIVATE_KEY_PASSWORD secret. Signing works only if the key has no password"
+          fi
+
   build:
     # Third-party build scripts run here, so this job has no secrets.
     name: Build installer
+    needs: preflight
     runs-on: windows-latest
     permissions:
       contents: read
@@ -55,7 +92,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Fetch libmpv
+      - name: Fetch libmpv and FFmpeg
         run: ./scripts/prepare-player.ps1
 
       - name: Build installer

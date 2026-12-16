@@ -62,6 +62,7 @@ All commands run from the repository root.
 | `pnpm rust:deny` | Licenses, security advisories and dependency sources (cargo-deny). |
 | `pnpm spell` | Spell check (typos). |
 | `pnpm release <version>` | Sets the version and closes the changelog. See [Releases](#releases). |
+| `pnpm release key <file.pub>` | Sets the updater public key, once. |
 
 ### 3. Repository layout
 
@@ -147,9 +148,13 @@ repository, chats and logs.
    gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env release
    ```
 
-5. Copy the content of `herreratv.key.pub` to `plugins.updater.pubkey` in
-   `apps/desktop/src-tauri/tauri.conf.json` and merge it through a pull request. This one is
-   public.
+5. Put the public key in `apps/desktop/src-tauri/tauri.conf.json` and merge it through a pull
+   request. This one is public. The command checks that it is the `.pub` file and refuses to
+   replace another key:
+
+   ```powershell
+   pnpm release key "$HOME\.tauri\herreratv.key.pub"
+   ```
 
 Never change the public key after the first release. Copies with the old one would reject every
 update.
@@ -171,13 +176,17 @@ update.
    git push origin v0.3.0
    ```
 
-5. Follow the run and check that an installed copy finds the new version.
+5. Follow the run and check that an installed copy finds the new version. The first job checks
+   the version, the changelog, the public key and that both secrets exist, and stops within a
+   minute when something is missing. The release appears in **Releases** with the installer,
+   its `.sig` and the `latest.json` that installed copies read.
 
 If the run fails before publishing, fix the cause and run it again. If a published version is
 broken, publish a higher one.
 
-The build downloads the libmpv archive named in `scripts/prepare-player.ps1`. Its author keeps
-about two months of builds, so renew the address and the checksum when it disappears.
+The build downloads the libmpv and FFmpeg archives named in `scripts/prepare-player.ps1` and
+checks their SHA-256. The author of the libmpv builds keeps about two months of them, so renew
+the address and the checksum when it disappears.
 
 ## Code guidelines
 
