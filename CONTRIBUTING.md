@@ -61,7 +61,7 @@ All commands run from the repository root.
 | `pnpm typecheck` | TypeScript in every package. |
 | `pnpm rust:deny` | Licenses, security advisories and dependency sources (cargo-deny). |
 | `pnpm spell` | Spell check (typos). |
-| `pnpm release <version>` | Sets the version and closes the changelog. See [Releases](#releases). |
+| `pnpm release <version>` | Raises the next published version, such as `1.0.0`. See [Releases](#releases). |
 | `pnpm release key <file.pub>` | Sets the updater public key, once. |
 
 ### 3. Repository layout
@@ -117,14 +117,16 @@ through a pull request that passes CI.
    - every review conversation is resolved.
 
    The branch is deleted automatically after the merge.
-6. Describe what users will notice under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md). That
-   section becomes the release notes.
+6. Write the PR title for the people who use HerreraTV: merging the PR publishes a version, and
+   its title is a line of the release notes. Mark a breaking change with `!` (`feat!: …`). PRs
+   of type `docs`, `test`, `ci` or `chore` publish nothing. See [Releases](#releases).
 7. Tick the feature in [FEATURES.md](docs/FEATURES.md) in the PR that completes it.
 
 ## Releases
 
-For maintainers. [ADR-0009](docs/adr/0009-updates.md) explains the reasons. A published version
-reaches every installed copy within hours and cannot be withdrawn, only replaced by a higher one.
+[ADR-0009](docs/adr/0009-updates.md) explains the reasons. **Every pull request merged into
+`main` that changes the app publishes a version.** It reaches every installed copy within hours
+and cannot be withdrawn, only replaced by a higher one.
 
 ### Once: the signing key
 
@@ -140,7 +142,7 @@ repository, chats and logs.
 
 2. Back up `herreratv.key` **and** its password in two places, at least one off this computer.
 3. In **Settings → Environments** on GitHub, create `release`. Under **Deployment branches and
-   tags** allow only the branch `main` and the tags `v*`.
+   tags** allow only the branch `main`.
 4. Store both secrets in that environment. The second command asks for the password:
 
    ```powershell
@@ -150,7 +152,7 @@ repository, chats and logs.
 
 5. Put the public key in `apps/desktop/src-tauri/tauri.conf.json` and merge it through a pull
    request. This one is public. The command checks that it is the `.pub` file and refuses to
-   replace another key:
+   replace another key. Until it is merged, every release run stops at its first check:
 
    ```powershell
    pnpm release key "$HOME\.tauri\herreratv.key.pub"
@@ -161,28 +163,37 @@ update.
 
 ### Every version
 
-1. On a branch from an up-to-date `main`, run `pnpm release 0.3.0`. Versions are
-   `MAJOR.MINOR.PATCH` and only go up. It changes `Cargo.toml`, the only place with the version,
-   and moves `Unreleased` to the new version in the changelog. Review the notes.
-2. Open the pull request (`chore: release 0.3.0`) and merge it when CI passes.
-3. Optional, and recommended the first time: run the **Release** workflow by hand from `main`. It
-   builds and signs without publishing. Install the result from the files of that run.
-4. Tag the merged commit. This publishes the release:
+Merge the pull request. The **Release** workflow starts on every push to `main`:
 
-   ```powershell
-   git switch main
-   git pull
-   git tag v0.3.0
-   git push origin v0.3.0
-   ```
+1. It chooses the version from the PR titles merged since the highest `v*` tag:
 
-5. Follow the run and check that an installed copy finds the new version. The first job checks
-   the version, the changelog, the public key and that both secrets exist, and stops within a
-   minute when something is missing. The release appears in **Releases** with the installer,
-   its `.sig` and the `latest.json` that installed copies read.
+   | Titles merged since the last version | Next version |
+   |---|---|
+   | Any type with `!`, such as `feat!:` | Major, or minor before 1.0.0 |
+   | `feat:` | Minor |
+   | `fix:`, `perf:`, `refactor:`, `build:`, `revert:` | Patch |
+   | Only `docs:`, `test:`, `ci:` and `chore:` | None, and the run ends there |
 
-If the run fails before publishing, fix the cause and run it again. If a published version is
-broken, publish a higher one.
+   With no tag yet, it publishes the version in `Cargo.toml`.
+2. It checks the public key and that both secrets exist, and stops within a minute when
+   something is missing.
+3. It builds the installer with that version, signs it, checks the signature and publishes
+   `v<version>` on the merged commit, with the installer, its `.sig` and the `latest.json` that
+   installed copies read. The run summary shows the notes.
+
+The notes are the merged PR titles, grouped by type. For a version you announce, such as one
+raised with `pnpm release`, write them yourself in a `## <version> · <date>` section of
+[CHANGELOG.md](CHANGELOG.md) in the same PR.
+
+- **A bigger jump**, such as `1.0.0`: run `pnpm release 1.0.0` on a branch and merge it. It
+  changes `Cargo.toml`, the only place with the version, which counts only when it is higher than
+  the last tag. The repository never stores the published version: tags do.
+- **A rehearsal**: run **Release** by hand. It builds and signs the next version without
+  publishing it, and the files stay attached to the run. Ticking **publish** on `main` also
+  publishes a version when only documentation, tests, CI or chores changed.
+- **A failed run**: fix the cause and merge the fix, or run the failed jobs again. The next run
+  includes every change since the last tag.
+- **A broken version**: merge a fix. The next version replaces it.
 
 The build downloads the libmpv and FFmpeg archives named in `scripts/prepare-player.ps1` and
 checks their SHA-256. The author of the libmpv builds keeps about two months of them, so renew

@@ -26,7 +26,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIzNTJGMkE0NUIxNzYzMTQKUldRVVl4ZGJwUEpTczg2NFEyL3NmYU54NU1KSUFDd0VKb01iUDFXcWJDU2xuRERySFBDb1hQdWQK",
       "endpoints": ["https://github.com/HERRERA99/HerreraTV/releases/latest/download/latest.json"],
       "requireSignedVersion": true,
       "windows": { "installMode": "passive" }

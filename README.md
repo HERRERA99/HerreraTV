@@ -8,7 +8,7 @@ An open-source Windows 11 player for **live TV, movies and series**. Each device
 connect directly to your provider. No HerreraTV account, ads or telemetry. Bring your own
 authorized sources. HerreraTV includes no playlists or content.
 
-[Download the latest version](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Changes](CHANGELOG.md)
+[Download the latest version](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Changes](https://github.com/HERRERA99/HerreraTV/releases)
 
 Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history, progress and recommendations stay on the device. The interface is in Spanish.
 
@@ -21,11 +21,11 @@ for your user, without administrator rights. The installer has no Windows certif
 SmartScreen may warn the first time. Check that the file comes from this repository before
 choosing **More info → Run anyway**.
 
-After that the app updates itself. It looks for a new version on GitHub at start and every six
-hours, downloads it when nothing is playing and installs it when you restart or close the app.
-Your library and settings are kept. **Ajustes → Actualizaciones** shows the state and can turn it
-off. Versions built before the first published release need one manual install.
-[How updates are verified](docs/adr/0009-updates.md).
+After that the app updates itself: every change to the project is published as a new version. It
+looks for one on GitHub at start and every six hours, downloads it when nothing is playing and
+installs it when you restart or close the app. Your library and settings are kept. **Ajustes →
+Actualizaciones** shows the state and can turn it off. Versions built before the first published
+release need one manual install. [How updates are verified](docs/adr/0009-updates.md).
 
 The installer made by `pnpm build` also includes libmpv and FFmpeg (to send the screen to a TV). For development, fetch both with `./scripts/prepare-player.ps1`; without it HerreraTV looks for FFmpeg in `PATH`. To test without a real account, add `-WithFixture` (requires FFmpeg), start `node scripts/live-player.mjs` and connect through Xtream Codes to `http://127.0.0.1:18421` with `demo` as username and password.
 

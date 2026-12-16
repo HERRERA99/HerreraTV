@@ -28,7 +28,8 @@
 - [ ] Feature card's acceptance criteria met (link the card)
 - [ ] Measured performance impact where applicable (docs/SPECIFICATION.md)
 - [ ] Docs updated (spec, ADR, user docs) if needed
-- [ ] [FEATURES.md](../docs/FEATURES.md) and [CHANGELOG.md](../CHANGELOG.md) updated if needed
+- [ ] [FEATURES.md](../docs/FEATURES.md) updated if needed
+- [ ] The PR title says what users will notice: it becomes a line of the release notes
 - [ ] No private playlist URLs, credentials or copyrighted content included
 
 ## Screenshots / recordings
