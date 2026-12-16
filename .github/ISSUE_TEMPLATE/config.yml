@@ -2,7 +2,13 @@ blank_issues_enabled: false
 contact_links:
   - name: 🔒 Report a security vulnerability
     url: https://github.com/HERRERA99/HerreraTV/security/advisories/new
-    about: Please report security issues privately.
-  - name: 💬 Questions and ideas
-    url: https://github.com/HERRERA99/HerreraTV/discussions
-    about: Ask questions and share ideas in GitHub Discussions.
+    about: Please report security issues privately, never in a public issue.
+  - name: ❓ Ask a question
+    url: https://github.com/HERRERA99/HerreraTV/discussions/categories/q-a
+    about: Questions about installing, configuring or using HerreraTV.
+  - name: 💡 Share an idea
+    url: https://github.com/HERRERA99/HerreraTV/discussions/categories/ideas
+    about: Early ideas and open-ended proposals, before they become feature requests.
+  - name: 📖 User guide and troubleshooting
+    url: https://github.com/HERRERA99/HerreraTV/blob/main/docs/guide/README.md
+    about: Step-by-step explanations of every feature and fixes for common problems.

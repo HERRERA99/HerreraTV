@@ -1,70 +1,130 @@
 name: 🐞 Bug report
-description: Something does not work as expected.
+description: Something in HerreraTV does not work as expected.
+title: '[Bug]: '
 labels: ['bug', 'triage']
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please **do not paste URLs of paid or private playlists**.
-        Puedes escribir en español o en inglés.
+        Thanks for taking the time to report a problem! Puedes escribir en español o en inglés.
+
+        - **Questions** ("how do I…?") belong in [Discussions → Q&A](https://github.com/HERRERA99/HerreraTV/discussions/categories/q-a).
+        - **Security problems** must be reported [privately](https://github.com/HERRERA99/HerreraTV/security/advisories/new), never here.
+        - **Never paste** server addresses, usernames, passwords, playlist URLs or links of a provider. Replace them with `example.com`.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the [open and closed issues](https://github.com/HERRERA99/HerreraTV/issues?q=is%3Aissue) and this is not reported yet.
+          required: true
+        - label: I use the [latest release](https://github.com/HERRERA99/HerreraTV/releases/latest) or I say below why I cannot.
+          required: true
+        - label: I read the [troubleshooting guide](https://github.com/HERRERA99/HerreraTV/blob/main/docs/guide/troubleshooting.md).
+          required: true
+        - label: This report contains no credentials, private URLs or copyrighted content.
+          required: true
   - type: textarea
     id: what
     attributes:
       label: What happened?
-      description: A clear description of the bug.
+      description: A clear description of the problem. Copy the exact message HerreraTV showed, if any.
+      placeholder: When I open a channel the player shows «La emisión no está disponible»…
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
+      description: The smallest set of steps that shows the problem every time.
       placeholder: |
-        1. Add a source…
-        2. Open channel…
-        3. See error…
+        1. Open **En directo**
+        2. Choose the group …
+        3. Press Enter on a channel
+        4. See the error
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
       label: Expected behaviour
+      description: What you expected to happen instead.
     validations:
       required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Sources (adding, refreshing, several sources)
+        - Stremio add-ons and torrents
+        - Live TV and channel sources
+        - Programme guide / sports
+        - Movies, series and title pages
+        - Player (video, audio, subtitles, stream panel)
+        - Library (favorites, lists, history, profiles)
+        - Search and discovery
+        - Phone remote
+        - Send to TV (DLNA)
+        - Updates and installer
+        - Keyboard or game controller navigation
+        - Performance / resource use
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Kind of source
+      description: The kind of source involved, if any.
+      multiple: true
+      options:
+        - Xtream Codes
+        - M3U URL
+        - M3U file
+        - Stremio add-on
+        - Not related to a source
   - type: input
     id: version
     attributes:
       label: HerreraTV version
-      placeholder: v0.1.0 or commit hash
+      description: Shown in **Ajustes → Actualizaciones**. When running from source, the commit hash.
+      placeholder: 0.4.0
     validations:
       required: true
   - type: input
     id: os-version
     attributes:
       label: Windows version
-      placeholder: Windows 11 24H2
+      description: Press Win + R, run `winver` and copy the version and build.
+      placeholder: Windows 11 24H2 (26100.2605)
     validations:
       required: true
   - type: input
     id: gpu
     attributes:
-      label: GPU and driver version (playback issues)
+      label: GPU and driver version
+      description: Only for playback, picture or performance problems.
       placeholder: NVIDIA RTX 3060, driver 566.36
-  - type: dropdown
-    id: area
+  - type: input
+    id: device
     attributes:
-      label: Area
-      options:
-        - Sources / playlists
-        - Library / UI
-        - Player
-        - Live TV / EPG
-        - Movies / series
-        - History / progress
-        - Performance / resource use
-        - Other
+      label: Phone or TV
+      description: Only for the phone remote or Send to TV. Model, browser or TV system.
+      placeholder: Pixel 8 with Chrome / Hisense with VIDAA U7
+  - type: textarea
+    id: stream
+    attributes:
+      label: Stream panel
+      description: For playback problems, press **I** in the player and copy or screenshot the panel.
   - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: Remove any private URLs or credentials.
+      label: Logs or extra details
+      description: Anything else that helps. Remove private URLs and credentials first.
       render: text
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots or recordings
+      description: Drag images or videos here. Hide addresses and account names.

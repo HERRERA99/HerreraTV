@@ -2,7 +2,38 @@
 
 Thanks for your interest in HerreraTV! This guide explains how to propose changes.
 Issues and discussions are welcome in **English or Spanish**; code, commits and docs are
-written in English.
+written in English. The interface itself is in Spanish.
+
+**Contents:** [Ways to contribute](#ways-to-contribute) · [Ground rules](#ground-rules) ·
+[Before you start](#before-you-start) · [Development setup](#development-setup) ·
+[Workflow](#workflow) · [Releases](#releases) · [Code guidelines](#code-guidelines) ·
+[Documentation](#documentation) · [License](#license-of-contributions)
+
+## Ways to contribute
+
+You do not need to write code to help:
+
+- **Report bugs** with the [bug report form](https://github.com/HERRERA99/HerreraTV/issues/new?template=bug_report.yml).
+  Clear steps and the stream panel (press **I** in the player) make a fix much faster.
+- **Answer questions** in [Discussions](https://github.com/HERRERA99/HerreraTV/discussions).
+- **Test on real hardware.** Some checks are still pending in the [feature tracker](docs/FEATURES.md):
+  the phone remote on a physical phone, sending the screen to real TVs, playback on different
+  GPUs. Tell us what works in a discussion or an issue.
+- **Improve the documentation.** The [user guide](docs/guide/README.md) and the
+  [architecture](docs/ARCHITECTURE.md) are Markdown files: fix them straight in a pull request.
+- **Write code.** Look for issues labelled
+  [`good first issue`](https://github.com/HERRERA99/HerreraTV/labels/good%20first%20issue) or
+  [`help wanted`](https://github.com/HERRERA99/HerreraTV/labels/help%20wanted), or pick an
+  unchecked item of the [feature tracker](docs/FEATURES.md) after agreeing on it in an issue.
+
+### Your first pull request
+
+1. Comment on the issue you want to work on, so nobody else starts the same thing.
+2. Fork the repository and follow the [development setup](#development-setup).
+3. Read [the architecture](docs/ARCHITECTURE.md): it explains where each kind of change goes.
+4. Keep the pull request small and focused. A reviewer reads a 100-line change today and a
+   1,000-line one next month.
+5. Open it as a draft early if you want feedback on the direction.
 
 ## Ground rules
 
@@ -24,6 +55,13 @@ written in English.
 ## Development setup
 
 The active target is Windows 11 x64. See the [platform plan](docs/adr/0006-platforms.md).
+You need **Node.js 24** or later (`.node-version`) and the Rust toolchain pinned in
+`rust-toolchain.toml`.
+
+On Linux or macOS you can still work on the portable crates (`cargo test -p htv-core -p htv-api`)
+and on the interface: `pnpm --filter @herreratv/desktop dev` serves the page, and
+`http://localhost:1420/demo/` runs it with the [invented demo catalog](apps/desktop/demo)
+instead of the Windows shell.
 
 ### 1. Install everything
 
@@ -63,6 +101,8 @@ All commands run from the repository root.
 | `pnpm spell` | Spell check (typos). |
 | `pnpm release <version>` | Raises the next published version, such as `1.0.0`. See [Releases](#releases). |
 | `pnpm release key <file.pub>` | Sets the updater public key, once. |
+| `node scripts/live-player.mjs` | Synthetic Xtream provider at `http://127.0.0.1:18421` (user and password `demo`). |
+| `node scripts/record-demo.mjs` | Records the README animations from the [demo catalog](apps/desktop/demo). |
 
 ### 3. Repository layout
 
@@ -70,9 +110,12 @@ All commands run from the repository root.
 |---|---|
 | `crates/htv-*` | Domain, application commands and Windows playback adapter. |
 | `apps/desktop` | Desktop UI (React + Vite). `apps/desktop/src-tauri` is the Tauri shell. |
-| `assets/logo.svg` | Source for the [desktop identity](docs/DESIGN.md). |
-| `scripts/` | Developer and release scripts. |
-| `docs/` | Specification, feature tracker, feature cards and ADRs. |
+| `apps/desktop/demo` | Invented catalog to run the UI in a browser, for screenshots and the README animation. |
+| `assets/` | Logo (source of the [desktop identity](docs/DESIGN.md)), screenshots, animations and the social preview. |
+| `scripts/` | Developer, release and demo scripts. |
+| `docs/` | [Documentation index](docs/README.md): user guide, architecture, specification, feature cards and ADRs. |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how these parts talk to each other.
 
 ### 4. Git hooks
 
@@ -218,6 +261,23 @@ the address and the checksum when it disappears.
 - **Tests:** new logic comes with tests; parser changes come with fixtures.
 - **License headers:** new source files may start with
   `// SPDX-License-Identifier: GPL-3.0-or-later`.
+
+## Documentation
+
+Update the documentation in the same pull request as the change it describes:
+
+| Change | Update |
+|---|---|
+| Something a viewer can see or do | The page of the [user guide](docs/guide/README.md) and, for big changes, both READMEs |
+| A new screen or a visible redesign | The screenshots in `assets/` and, if it appears there, the [demo](apps/desktop/demo) and its animation |
+| A new command, table or module | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| A new error code | `api.ts` and [troubleshooting](docs/guide/troubleshooting.md) |
+| A significant technical decision | A new [ADR](docs/adr/README.md) |
+| A finished feature | [FEATURES.md](docs/FEATURES.md) |
+
+Screenshots and recordings must use the synthetic provider or the demo catalog, never a real
+provider. Write for people who use the app: short sentences, the Spanish labels of the
+interface in bold, and keys as they appear on the keyboard.
 
 ## License of contributions
 

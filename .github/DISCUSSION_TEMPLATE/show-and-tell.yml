@@ -1,0 +1,12 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Show how you use HerreraTV: your setup, a TV or controller that works well, a tip.
+        Hide addresses, account names and anything copyrighted in screenshots.
+  - type: textarea
+    id: story
+    attributes:
+      label: What do you want to share?
+    validations:
+      required: true

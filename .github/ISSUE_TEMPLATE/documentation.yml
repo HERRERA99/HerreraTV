@@ -1,0 +1,40 @@
+name: 📚 Documentation
+description: Something in the README, the user guide or the technical docs is missing, wrong or unclear.
+title: '[Docs]: '
+labels: ['documentation']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping to improve the documentation! Puedes escribir en español o en inglés.
+        Small fixes can go straight to a pull request: see [Contributing](https://github.com/HERRERA99/HerreraTV/blob/main/CONTRIBUTING.md).
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Link to the page or file.
+      placeholder: https://github.com/HERRERA99/HerreraTV/blob/main/docs/guide/sources.md
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - Wrong or outdated
+        - Missing
+        - Unclear
+        - Typo or broken link
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested text
+      description: How it should read, if you know.

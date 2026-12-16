@@ -1,0 +1,32 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about installing, configuring or using HerreraTV. Puedes escribir en español o en inglés.
+        The [user guide](https://github.com/HERRERA99/HerreraTV/blob/main/docs/guide/README.md) and its
+        [troubleshooting page](https://github.com/HERRERA99/HerreraTV/blob/main/docs/guide/troubleshooting.md)
+        may already have the answer. **Never share** server addresses, credentials or playlist links.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What do you want to do, and what have you tried?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: HerreraTV version
+      description: Shown in **Ajustes → Actualizaciones**.
+      placeholder: 0.4.0
+  - type: dropdown
+    id: source
+    attributes:
+      label: Kind of source
+      multiple: true
+      options:
+        - Xtream Codes
+        - M3U URL
+        - M3U file
+        - Stremio add-on
+        - Not related to a source

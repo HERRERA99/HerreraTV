@@ -1,0 +1,22 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share an idea to discuss it with the community before it becomes a feature request.
+        Puedes escribir en español o en inglés. Check the
+        [roadmap](https://github.com/HERRERA99/HerreraTV/blob/main/docs/ROADMAP.md) and the
+        [planned features](https://github.com/HERRERA99/HerreraTV/blob/main/docs/PLANNED-FEATURES.md) first.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would change for the viewer?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: The problem it solves or the situation where you would use it.
+    validations:
+      required: true
