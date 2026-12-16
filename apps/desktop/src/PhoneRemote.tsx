@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QrCode, Smartphone } from 'lucide-react';
 import { api, message } from './api';
+import { NetworkCheck } from './NetworkCheck';
 import { clock } from './labels';
 import { setRemote, useRemoteStatus, type RemoteStatus } from './remote';
 import './remote.css';
@@ -143,9 +144,9 @@ export function PhoneRemote() {
                 </button>
               </div>
             ))}
+            <NetworkCheck who="el móvil" />
             <p className="plan">
-              ¿No conecta? Permite HerreraTV en el Firewall de Windows para redes privadas. La
-              conexión no va cifrada, así que úsalo solo en una red de confianza.
+              La conexión no va cifrada, así que úsalo solo en una red de confianza.
             </p>
           </>
         )}

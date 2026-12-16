@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { preferences } from './preferences';
+import type { NetworkFix, NetworkHealth } from './network';
 import type { CastQuality, CastStatus } from './TvCast';
 import type { RemotePlaying, RemoteStatus } from './remote';
 
@@ -262,6 +263,9 @@ const messages: Record<string, string> = {
   no_network: 'Este equipo no está conectado a una red local.',
   remote: 'No se ha podido abrir el puerto del mando en esa red.',
   cast: 'No se ha podido anunciar HerreraTV a la TV en esa red. Prueba otra red o reinicia la aplicación.',
+  elevation: 'Has cancelado el permiso de administrador. No se ha cambiado nada.',
+  firewall: 'Windows no ha podido aplicar los cambios. Sigue los pasos de «¿Qué hago?».',
+  settings: 'No se ha podido abrir la configuración de Windows.',
   ffmpeg:
     'No se encuentra FFmpeg, que hace falta para enviar la pantalla a la TV. Reinstala HerreraTV.',
 };
@@ -428,4 +432,7 @@ export const api = {
   castStart: (address?: string) => invoke<CastStatus>('cast_start', { address }),
   castStop: () => invoke<CastStatus>('cast_stop'),
   castQuality: (quality: CastQuality) => invoke<CastStatus>('cast_quality', { quality }),
+  networkHealth: () => invoke<NetworkHealth | null>('network_health'),
+  networkFix: (fixes: NetworkFix[]) => invoke<NetworkHealth>('network_fix', { fixes }),
+  openNetworkSettings: () => invoke<null>('open_network_settings'),
 };

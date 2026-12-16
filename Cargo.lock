@@ -1685,6 +1685,7 @@ name = "herreratv"
 version = "0.3.0"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "htv-api",
  "htv-core",
  "htv-player",

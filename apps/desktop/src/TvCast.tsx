@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import { Tv } from 'lucide-react';
 import { api, message } from './api';
+import { NetworkCheck } from './NetworkCheck';
 import './remote.css';
 
 export type CastQuality = 'high' | 'medium' | 'low';
@@ -189,9 +190,9 @@ export function TvCast() {
                 </select>
               </label>
             )}
+            <NetworkCheck who="la TV" />
             <p className="plan">
-              ¿La TV no ve HerreraTV? Permite la aplicación en el Firewall de Windows para redes
-              privadas. Mientras esté activo, cualquier equipo de tu red puede ver esta pantalla.
+              Mientras esté activo, cualquier equipo de tu red puede ver esta pantalla.
             </p>
           </>
         )}

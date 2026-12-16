@@ -31,6 +31,7 @@ zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+base64 = "0.23"
 if-addrs = "0.16"
 librqbit = { version = "9.1", default-features = false, features = ["rust-tls", "disable-upload"] }
 qrcode = { version = "0.15", default-features = false }

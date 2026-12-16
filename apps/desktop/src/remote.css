@@ -53,3 +53,40 @@
 .cast small {
   color: var(--muted);
 }
+.network-check {
+  display: flex;
+  gap: 14px;
+  margin: 12px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid #f5b94266;
+  border-radius: 10px;
+  background: #f5b94214;
+}
+.network-check > svg {
+  flex: none;
+  color: #f5b942;
+}
+.network-check p {
+  margin: 0 0 10px;
+}
+.network-check .actions,
+.network-check .confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.network-check .confirm {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #ffffff14;
+}
+.network-check .confirm p,
+.network-check .confirm ul {
+  flex-basis: 100%;
+  margin: 0;
+}
+.network-check ol {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
