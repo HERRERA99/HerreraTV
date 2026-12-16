@@ -9,6 +9,8 @@ const PERIOD = 1000;
 
 let key = read();
 let playing = null;
+// What the desktop shows outside the player, such as the main actions of a title page.
+let desktop = { actions: [] };
 let timer = 0;
 let turn = 0;
 // Controls under the finger keep their value until the desktop confirms it.
@@ -103,8 +105,10 @@ async function refresh() {
       return;
     }
     if (!response.ok) throw new Error();
-    playing = await response.json();
+    const state = await response.json();
     if (current !== turn) return;
+    playing = state.playing ?? null;
+    desktop = state.screen ?? { actions: [] };
     $('link').textContent = '';
     draw();
   } catch {
@@ -121,7 +125,30 @@ const states = {
   error: 'No se puede reproducir',
 };
 
+// The main actions of the desktop screen, as buttons under the arrows.
+function actions() {
+  const list = $('actions');
+  const labels = desktop.actions ?? [];
+  const now = [...list.children].map((button) => button.textContent);
+  if (now.length !== labels.length || now.some((label, i) => label !== labels[i])) {
+    list.replaceChildren(
+      ...labels.map((label, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        if (i === 0) button.className = 'main';
+        button.addEventListener('click', () => {
+          void send('act', i);
+        });
+        return button;
+      }),
+    );
+  }
+  list.hidden = !labels.length;
+}
+
 function draw() {
+  actions();
   const stopped = playing?.state === 'paused';
   $('padToggle').disabled = !['playing', 'paused'].includes(playing?.state);
   $('padToggle').classList.toggle('paused', stopped);
