@@ -11,6 +11,8 @@ extend-exclude = [
   "apps/desktop/src-tauri/gen/**",
   # Language, country and genre names in seven languages
   "crates/htv-core/src/naming.rs",
+  # Invented Spanish catalog of the demo
+  "apps/desktop/demo/**",
 ]
 
 [default.extend-words]

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="../../assets/logo.svg" />
+    <link rel="stylesheet" href="/src/startup.css" />
+    <title>HerreraTV · demo</title>
+    <style>
+      /* Stands in for the native video surface that libmpv paints behind the page. */
+      #feed {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        display: none;
+        overflow: hidden;
+        background: #000;
+      }
+      #feed::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url('/src/hero.webp') center / cover;
+      }
+      :root:has(.theater) #feed {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="feed"></div>
+    <div id="root"></div>
+    <!-- Painted before any script runs. It never takes focus, keys or clicks. -->
+    <div id="startup" aria-hidden="true"><img alt="" src="../../assets/mark.svg" /></div>
+    <script type="module" src="/demo/main.ts"></script>
+  </body>
+</html>

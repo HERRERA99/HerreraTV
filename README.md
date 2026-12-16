@@ -1,16 +1,43 @@
 <p align="center"><img src="assets/logo.svg" width="104" alt="HerreraTV"></p>
 
-# HerreraTV Desktop
+<h1 align="center">HerreraTV Desktop</h1>
 
-**English** · [Español](README.es.md) · [Roadmap](docs/ROADMAP.md) · [Feature status](docs/FEATURES.md)
+<p align="center"><strong>An open-source Windows 11 player for live TV, movies and series from your own Xtream Codes, M3U and Stremio sources. No account, ads or telemetry.</strong></p>
 
-An open-source Windows 11 player for **live TV, movies and series**. Each device will
-connect directly to your provider. No HerreraTV account, ads or telemetry. Bring your own
-authorized sources. HerreraTV includes no playlists or content.
+<p align="center">
+  <a href="https://github.com/HERRERA99/HerreraTV/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/HERRERA99/HerreraTV?sort=semver&color=e50914"></a>
+  <a href="https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/HERRERA99/HerreraTV/ci.yml?branch=main&label=CI"></a>
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/github/license/HERRERA99/HerreraTV?color=blue"></a>
+  <img alt="Platform: Windows 11 x64" src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078d4">
+  <a href="https://github.com/HERRERA99/HerreraTV/discussions"><img alt="Discussions" src="https://img.shields.io/github/discussions/HERRERA99/HerreraTV?color=8a2be2"></a>
+</p>
 
-[Download the latest version](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Changes](https://github.com/HERRERA99/HerreraTV/releases)
+<p align="center">
+  <b>English</b> · <a href="README.es.md">Español</a> ·
+  <a href="https://github.com/HERRERA99/HerreraTV/releases/latest">Download</a> ·
+  <a href="docs/guide/README.md">User guide</a> ·
+  <a href="docs/FEATURES.md">Feature status</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+<p align="center"><img src="assets/demo.en.gif" width="880" alt="HerreraTV in action: home, live channels, the player with its stream panel and sources, the programme guide, a movie page, search and the phone remote"></p>
+
+Each device connects directly to your provider. Bring your own authorized sources: HerreraTV
+includes no playlists or content.
 
 Connect an Xtream Codes account or an M3U playlist (URL or file), browse channels, movies and series, and play them with libmpv. Favorites, history, progress and recommendations stay on the device. The interface is in Spanish.
+
+The animation runs the real interface with an [invented catalog](apps/desktop/demo). Regenerate it with `node scripts/record-demo.mjs`.
+
+## Highlights
+
+- **Every source in one library.** Xtream Codes, M3U/M3U8 URLs and files, and Stremio add-ons, combined so each title appears once.
+- **Live TV that keeps playing.** Channels grouped by country with what is on now, and an automatic change of source when one fails.
+- **A real programme guide.** 36 hours ahead for every channel, with manual corrections that survive updates.
+- **Movie and series pages.** Ratings, cast, languages with flags, trailers, similar titles and spoiler-free episodes.
+- **Made for the sofa.** Keyboard, game controller and your phone as a remote. Send the screen to a DLNA TV.
+- **Private by design.** Recommendations are computed locally, credentials are encrypted with Windows DPAPI and nothing is sent to us.
 
 ![HerreraTV on Windows](assets/desktop.jpg)
 
@@ -108,4 +135,11 @@ Windows installer.
 
 Flags come from [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) (MIT).
 
-[Specification](docs/SPECIFICATION.md) · [Design](docs/DESIGN.md) · [Architecture](docs/adr/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [GPL-3.0-or-later](LICENSE)
+## Documentation and community
+
+- [User guide](docs/guide/README.md): every feature, step by step, plus troubleshooting.
+- [Architecture](docs/ARCHITECTURE.md), [specification](docs/SPECIFICATION.md), [design](docs/DESIGN.md) and [decisions](docs/adr/README.md).
+- Questions and ideas go to [Discussions](https://github.com/HERRERA99/HerreraTV/discussions). Bugs go to [Issues](https://github.com/HERRERA99/HerreraTV/issues/new/choose). See [Support](SUPPORT.md).
+- Want to help? Read [Contributing](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately as described in [Security](SECURITY.md).
+
+Licensed under [GPL-3.0-or-later](LICENSE).
