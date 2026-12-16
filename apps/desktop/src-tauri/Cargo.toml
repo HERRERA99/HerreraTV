@@ -40,7 +40,7 @@ tauri-plugin-updater = { version = "2.14.1", default-features = false, features 
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["io", "rt"] }
-windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.101", features = ["Win32_Security_Cryptography", "Win32_UI_Controls_Dialogs", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tauri = { workspace = true, features = ["test"] }
