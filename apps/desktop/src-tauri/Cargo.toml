@@ -22,7 +22,7 @@ htv-core = { workspace = true }
 htv-player = { workspace = true }
 percent-encoding = "2"
 ring = "0.17"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { workspace = true }
