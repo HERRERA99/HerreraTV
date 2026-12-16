@@ -8,7 +8,7 @@ Reproductor de código abierto para **televisión en directo, películas y serie
 Cada dispositivo se conectará directamente a tu proveedor. Sin cuenta de HerreraTV,
 publicidad ni telemetría. Tendrás que aportar tus propias fuentes autorizadas.
 
-[Descargar la última versión](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Cambios](CHANGELOG.md)
+[Descargar la última versión](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Cambios](https://github.com/HERRERA99/HerreraTV/releases)
 
 Conecta una cuenta Xtream Codes o una lista M3U (URL o archivo), explora canales, películas y series, y reprodúcelos con libmpv. Los favoritos, el historial, el progreso y las recomendaciones se quedan en tu equipo.
 
@@ -21,11 +21,12 @@ tu usuario, sin permisos de administrador. El instalador no lleva un certificado
 que SmartScreen puede avisar la primera vez. Comprueba que el archivo viene de este repositorio
 antes de pulsar **Más información → Ejecutar de todas formas**.
 
-A partir de ahí la aplicación se actualiza sola. Busca versiones nuevas en GitHub al abrirse y
-cada seis horas, las descarga cuando no estás reproduciendo nada y las instala al reiniciar o
-cerrar. Se conservan la biblioteca y los ajustes. En **Ajustes → Actualizaciones** puedes ver el
-estado o desactivarlo. Si tienes una copia anterior a la primera versión publicada, instala esta
-a mano una vez. [Cómo se verifican las actualizaciones](docs/adr/0009-updates.md).
+A partir de ahí la aplicación se actualiza sola: cada cambio del proyecto se publica como una
+versión nueva. Busca versiones nuevas en GitHub al abrirse y cada seis horas, las descarga cuando
+no estás reproduciendo nada y las instala al reiniciar o cerrar. Se conservan la biblioteca y los
+ajustes. En **Ajustes → Actualizaciones** puedes ver el estado o desactivarlo. Si tienes una copia
+anterior a la primera versión publicada, instala esta a mano una vez. [Cómo se verifican las
+actualizaciones](docs/adr/0009-updates.md).
 
 El instalador generado con `pnpm build` también incluye libmpv y FFmpeg (para enviar la pantalla a la TV). Si vas a ejecutar el proyecto desde el código fuente, descarga ambos con `./scripts/prepare-player.ps1`; sin ellos, HerreraTV busca FFmpeg en el `PATH`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
 

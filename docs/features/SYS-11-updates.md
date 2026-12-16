@@ -36,8 +36,9 @@ without a public key) never check.
 
 ### Publishing a version
 
-[CONTRIBUTING.md](../../CONTRIBUTING.md#releases) has the steps. The tag `v<version>` on `main`
-builds, signs and publishes it.
+Every pull request merged into `main` that changes the app builds, signs and publishes the next
+version, chosen from the titles merged since the last one. Merges of documentation, tests, CI or
+chores publish nothing. [CONTRIBUTING.md](../../CONTRIBUTING.md#releases) has the details.
 
 ## 3. API surface
 
@@ -77,6 +78,8 @@ States: `idle`, `unsupported`, `checking`, `current`, `waiting`, `downloading`, 
 - [x] AC-7: An older version is never installed over a newer one (Rust test and app).
 - [x] AC-8: The release script refuses a wrong version and a signature that the app would reject
   (script tests).
+- [x] AC-10: Each merge publishes the next version from its title, and merges that do not change
+  the app publish nothing (script tests).
 - [ ] AC-9: The release workflow builds, signs and publishes a version, and an installed copy
   finds it on GitHub.
 
@@ -94,8 +97,8 @@ States: `idle`, `unsupported`, `checking`, `current`, `waiting`, `downloading`, 
 
 ## 8. Open questions
 
-- `plugins.updater.pubkey` is empty until the maintainer generates the key. Until then every
-  build reports `unsupported` and the release workflow stops at its first check.
+- The updater public key is set. Builds made before it report `unsupported` and need one manual
+  install.
 - The steps of `release.yml` were rehearsed locally with a throwaway key. It has not run on
   GitHub yet.
 

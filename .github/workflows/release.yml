@@ -1,23 +1,60 @@
 name: Release
 
-# Publishes the version of Cargo.toml when its tag is pushed. Running it by hand builds and
-# signs without publishing. See docs/adr/0009-updates.md and "Releases" in CONTRIBUTING.md.
+# Every merge to main publishes a version: the next one after the last tag, chosen from the
+# titles merged since. Merges that only touch docs, tests, CI or chores publish nothing. Running
+# it by hand builds and signs without publishing, unless "publish" is ticked on main.
+# See docs/adr/0009-updates.md and "Releases" in CONTRIBUTING.md.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish from main, even if only docs, tests, CI or chores changed
+        type: boolean
+        default: false
 
 permissions: {}
 
+# One run at a time, so each one sees the tag of the one before. A merge that arrives while
+# another waits takes its place, and its version includes both.
 concurrency:
   group: release
   cancel-in-progress: false
 
 # Actions are pinned to commits and nothing is cached, because these files reach every user.
 jobs:
+  version:
+    name: Choose the version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      previous: ${{ steps.next.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # A run by hand always builds, so it can rehearse a release.
+      - name: Choose the next version from the titles merged since the last tag
+        id: next
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+        run: node scripts/release.mjs next "$FORCE" >> "$GITHUB_OUTPUT"
+
   # Fails in seconds, before the long build, when the signing setup is incomplete.
   preflight:
     name: Check the signing setup
+    needs: version
+    if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -32,10 +69,8 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
-      - name: Check the version, the changelog and the public key
-        env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: node scripts/release.mjs check "$TAG"
+      - name: Check the public key
+        run: node scripts/release.mjs check
 
       # Only tells whether they exist. Their values never reach this job's commands.
       - name: Check the signing secrets
@@ -54,16 +89,15 @@ jobs:
   build:
     # Third-party build scripts run here, so this job has no secrets.
     name: Build installer
-    needs: preflight
+    needs: [version, preflight]
     runs-on: windows-latest
     permissions:
       contents: read
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -71,18 +105,10 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
-      - name: Check the version
-        id: version
+      # Only in this checkout: main accepts changes through pull requests alone.
+      - name: Give the build its version
         shell: bash
-        env:
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: |
-          if [ -n "$TAG" ] && ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::$TAG is not on main"
-            exit 1
-          fi
-          version=$(node scripts/release.mjs check "$TAG")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        run: node scripts/release.mjs apply "$VERSION"
 
       - name: Install the pinned Rust toolchain (rust-toolchain.toml)
         run: rustup toolchain install --no-self-update
@@ -107,22 +133,29 @@ jobs:
 
   publish:
     name: Sign and publish
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: write
     env:
-      VERSION: ${{ needs.build.outputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PREVIOUS: ${{ needs.version.outputs.previous }}
+      PUBLISH: ${{ github.event_name == 'push' || (inputs.publish && github.ref == 'refs/heads/main') }}
     steps:
+      # The whole history, for the titles merged since the previous version.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           package-manager-cache: false
+
+      - name: Give this checkout the version
+        run: node scripts/release.mjs apply "$VERSION"
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -134,29 +167,34 @@ jobs:
           name: installer
           path: dist
 
+      # The key is one line of base64. Tauri cannot decode it with the line break that a secret
+      # piped from PowerShell or pasted in the browser may end with.
       - name: Sign the installer
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm --filter @herreratv/desktop exec tauri signer sign --app-version "$VERSION" "$PWD"/dist/*.exe
+        run: |
+          TAURI_SIGNING_PRIVATE_KEY=$(printf '%s' "$KEY" | tr -d '[:space:]') \
+            pnpm --filter @herreratv/desktop exec tauri signer sign --app-version "$VERSION" "$PWD"/dist/*.exe
 
-      - name: Check the signature and write the manifest
+      - name: Check the signature and write the manifest and the notes
         run: |
           node scripts/release.mjs manifest dist/*.exe
-          node scripts/release.mjs notes > dist/notes.md
+          node scripts/release.mjs notes "$PREVIOUS" > dist/notes.md
+          cat dist/notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-${{ needs.build.outputs.version }}
+          name: release-${{ needs.version.outputs.version }}
           path: dist
           if-no-files-found: error
           retention-days: 7
 
-      # The release stays a draft until every file is uploaded.
+      # Tags the commit of this run. The release stays a draft until every file is uploaded.
       - name: Publish
-        if: github.ref_type == 'tag'
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/*.exe.sig dist/latest.json
-          --verify-tag --title "HerreraTV $VERSION" --notes-file dist/notes.md
+          gh release create "v$VERSION" dist/*.exe dist/*.exe.sig dist/latest.json
+          --target "$GITHUB_SHA" --latest --title "HerreraTV $VERSION" --notes-file dist/notes.md

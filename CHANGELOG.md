@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+Every pull request merged into `main` that changes the app publishes a version. The notes of the
+versions after 0.3.0 are in [Releases](https://github.com/HERRERA99/HerreraTV/releases), made
+from the titles of those pull requests. This file keeps the notes of earlier versions and of
+versions announced by hand.
 
 ## 0.3.0 · 2026-12-15
 
