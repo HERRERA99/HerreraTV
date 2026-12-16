@@ -173,7 +173,7 @@ select {
   background:
     linear-gradient(90deg, #09090afc 4%, #09090af5 30%, #09090a98 50%, transparent 80%),
     linear-gradient(0deg, #0909099e, transparent 36%),
-    url('./hero.png') 62% center / cover;
+    url('./hero.webp') 62% center / cover;
 }
 .welcome h1 {
   font-size: 27px;

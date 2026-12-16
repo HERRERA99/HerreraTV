@@ -28,6 +28,7 @@ one by hand over them. The library, the accounts and the settings are kept.
 
 ### Changed
 
+- The welcome picture is a WebP of 130 KB instead of a PNG of 2 MB, so the first screen opens sooner.
 - Provider prefixes and grouped format labels are cleaned up. Original names stay searchable.
 - Faster now and next listings in large libraries.
 - The installer refuses to replace a newer version.
