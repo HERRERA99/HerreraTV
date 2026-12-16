@@ -9,31 +9,10 @@
   background: #090909;
   pointer-events: none;
 }
+/* Only the H with its play sign, over the plain background of the window. */
 #startup img {
-  width: clamp(100px, 18vh, 180px);
-  animation: mark 2.25s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-#startup::before,
-#startup::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 2%,
-      #f3122466 2.1%,
-      #ff7b470f 2.5%,
-      transparent 3.2% 5%
-    ),
-    linear-gradient(90deg, #680621, #fa1526 46%, #ffbc80 50%, #df1239 54%, #290227);
-  mask-image: radial-gradient(ellipse closest-side, #000, transparent);
-  animation: beams 2.35s both;
-}
-#startup::after {
-  mix-blend-mode: screen;
-  animation-delay: 0.12s;
-  filter: blur(12px);
+  width: clamp(60px, 11vh, 110px);
+  animation: mark 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 #startup.done {
   animation: uncover 0.33s var(--hold) forwards;
@@ -43,40 +22,24 @@
     opacity: 0;
   }
 }
-@keyframes beams {
-  0%,
-  32% {
-    opacity: 0;
-    transform: scale(0.002, 0.25);
-  }
-  52% {
-    opacity: 0.95;
-    transform: scale(0.2, 1.8);
-  }
-  86%,
-  100% {
-    opacity: 0;
-    transform: scale(2.4, 2);
-  }
-}
 @keyframes mark {
   0% {
     opacity: 0;
-    transform: scale(0.68);
+    transform: scale(0.86);
     clip-path: inset(100% 0 0);
   }
-  35% {
+  45% {
     opacity: 1;
     transform: scale(1);
     clip-path: inset(0);
+    filter: drop-shadow(0 0 0 #f3122400);
   }
-  58% {
-    transform: scale(1.16);
-    filter: drop-shadow(0 0 24px #fa1727);
+  70% {
+    filter: drop-shadow(0 0 18px #f3122480);
   }
   100% {
     transform: scale(1);
-    filter: none;
+    filter: drop-shadow(0 0 0 #f3122400);
   }
 }
 /* What React adds below the mark while the library opens. */
@@ -131,9 +94,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #startup img,
-  #startup::before,
-  #startup::after {
+  #startup img {
     animation: none;
   }
   #startup.done {
