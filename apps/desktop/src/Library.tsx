@@ -27,6 +27,7 @@ import {
 import { Sports } from './Sports';
 import { CustomLists } from './CustomLists';
 import { Browse, type Seed } from './Browse';
+import { SearchPage } from './SearchPage';
 import { useRemoteLink } from './remote';
 import { TitlePage } from './TitlePage';
 import { Channels } from './Channels';
@@ -167,7 +168,11 @@ export function Library({ profile, account, settings, offer, generation, notice,
     });
   }
   const browse =
-    view === 'live' || view === 'guide' || view === 'settings' || view === 'sports' ? null : (
+    view === 'live' ||
+    view === 'guide' ||
+    view === 'settings' ||
+    view === 'sports' ||
+    view === '' ? null : (
       <Browse
         key={navigation}
         id={id}
@@ -269,6 +274,19 @@ export function Library({ profile, account, settings, offer, generation, notice,
               id={id}
               revision={revision + generation}
               play={(e, items) => void start(e, items)}
+            />
+          ) : view === '' ? (
+            <SearchPage
+              key={navigation}
+              id={id}
+              seed={seed}
+              revision={revision + generation}
+              active={!detail && !playing}
+              scroll={(y) => {
+                if (main.current) main.current.scrollTop = y;
+              }}
+              visit={visit}
+              play={(item, items, listing) => void start(item, items, listing)}
             />
           ) : view === 'settings' ? (
             <section className="page">{settings}</section>

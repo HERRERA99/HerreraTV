@@ -453,3 +453,31 @@
     scroll-behavior: auto;
   }
 }
+.search-tools .filters {
+  width: min(70%, 760px);
+}
+.search-tools .search-box input {
+  font-size: 17px;
+}
+.search-results .rows {
+  margin-inline: calc(-1 * var(--gutter));
+}
+.search-start {
+  display: grid;
+  gap: 18px;
+  color: var(--muted);
+}
+.search-start .recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.search-start .recent h3 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+}
+.search-start .recent button {
+  width: auto;
+}
