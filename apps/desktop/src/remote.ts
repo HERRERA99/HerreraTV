@@ -137,6 +137,9 @@ export function typeText(text: string) {
 }
 
 let obey: ((command: RemoteCommand) => void) | null = null;
+/** Whether a player is open and takes the keys. */
+export const playerOpen = () => obey !== null;
+
 /** Receive the commands while a player is open. */
 export function onCommand(handler: (command: RemoteCommand) => void) {
   obey = handler;

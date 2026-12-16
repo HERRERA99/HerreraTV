@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Arrows, OK and back from the phone, like the remote of a TV. Each press first reaches the
-// focused control as a key, so lists, the guide and the player keep their own keyboard
-// behaviour; what nobody handles moves the focus to the nearest control in that direction.
+// Arrows, OK and back from the phone, the keyboard or a game controller, like the remote of a
+// TV. Each press first reaches the focused control as a key, so lists, the guide and the player
+// keep their own keyboard behaviour; what nobody handles moves the focus to the nearest control
+// in that direction.
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export type Press = Direction | 'ok' | 'back';
@@ -137,17 +138,24 @@ export function press(name: Press, player: boolean) {
     return;
   }
   if (key(target, keys[name])) return;
+  move(name);
+}
+
+/**
+ * Move the focus to the nearest control in a direction, or to the first one in view when
+ * nothing has it. Says whether the focus moved.
+ */
+export function move(direction: Direction) {
+  const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const options = targets();
-  const from = focused && options.includes(focused) ? focused : null;
-  if (!from) {
-    const start = first(options);
-    if (start) show(start);
-    return;
-  }
-  const next = nearest(
-    from.getBoundingClientRect(),
-    name,
-    options.filter((option) => option !== from && !option.contains(from)),
-  );
+  const from = active && options.includes(active) ? active : null;
+  const next = from
+    ? nearest(
+        from.getBoundingClientRect(),
+        direction,
+        options.filter((option) => option !== from && !option.contains(from)),
+      )
+    : first(options);
   if (next) show(next);
+  return !!next;
 }
