@@ -1,131 +1,292 @@
-<p align="center"><img src="assets/logo.svg" width="104" alt="HerreraTV"></p>
+<div align="center">
 
-# HerreraTV Desktop
+<img src="assets/logo.svg" width="112" alt="Logotipo de HerreraTV">
 
-[English](README.md) · **Español** · [Plan de desarrollo](docs/ROADMAP.md) · [Estado de las funciones](docs/FEATURES.md)
+# HerreraTV
 
-Reproductor de código abierto para **televisión en directo, películas y series** en Windows 11.
-Cada dispositivo se conectará directamente a tu proveedor. Sin cuenta de HerreraTV,
-publicidad ni telemetría. Tendrás que aportar tus propias fuentes autorizadas.
+**Reproductor de código abierto para Windows: televisión en directo, películas y series de tus propias fuentes.**
 
-[Descargar la última versión](https://github.com/HERRERA99/HerreraTV/releases/latest) · [Cambios](https://github.com/HERRERA99/HerreraTV/releases)
+Sin cuenta de HerreraTV. Sin publicidad. Sin telemetría.
 
-Conecta una cuenta Xtream Codes o una lista M3U (URL o archivo), explora canales, películas y series, y reprodúcelos con libmpv. Los favoritos, el historial, el progreso y las recomendaciones se quedan en tu equipo.
+[![Última versión](https://img.shields.io/github/v/release/HERRERA99/HerreraTV?label=versi%C3%B3n&color=c8102e)](https://github.com/HERRERA99/HerreraTV/releases/latest)
+[![CI](https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml/badge.svg)](https://github.com/HERRERA99/HerreraTV/actions/workflows/ci.yml)
+[![Plataforma: Windows 11](https://img.shields.io/badge/plataforma-Windows%2011%20x64-0078d4)](docs/adr/0006-platforms.md)
+[![Licencia: GPL-3.0-or-later](https://img.shields.io/badge/licencia-GPL--3.0--or--later-blue)](LICENSE)
 
-![Inicio de HerreraTV en Windows](assets/desktop.jpg)
+[English](README.md) · **Español**
 
-## Instalar y actualizar
+[**⬇ Descargar para Windows**](https://github.com/HERRERA99/HerreraTV/releases/latest) ·
+[Funciones](#funciones) ·
+[Primeros pasos](#primeros-pasos) ·
+[Plan de desarrollo](docs/ROADMAP.md) ·
+[Contribuir](CONTRIBUTING.md)
 
-Descarga `HerreraTV_<versión>_x64-setup.exe` de la última versión y ábrelo. Se instala solo para
-tu usuario, sin permisos de administrador. El instalador no lleva un certificado de Windows, así
-que SmartScreen puede avisar la primera vez. Comprueba que el archivo viene de este repositorio
-antes de pulsar **Más información → Ejecutar de todas formas**.
+<img src="assets/desktop.jpg" alt="Inicio de HerreraTV en Windows" width="900">
 
-A partir de ahí la aplicación se actualiza sola: cada cambio del proyecto se publica como una
-versión nueva. Busca versiones nuevas en GitHub al abrirse y cada seis horas, las descarga cuando
-no estás reproduciendo nada y las instala al reiniciar o cerrar. Se conservan la biblioteca y los
-ajustes. En **Ajustes → Actualizaciones** puedes ver el estado o desactivarlo. Si tienes una copia
-anterior a la primera versión publicada, instala esta a mano una vez. [Cómo se verifican las
-actualizaciones](docs/adr/0009-updates.md).
+</div>
 
-El instalador generado con `pnpm build` también incluye libmpv y FFmpeg (para enviar la pantalla a la TV). Si vas a ejecutar el proyecto desde el código fuente, descarga ambos con `./scripts/prepare-player.ps1`; sin ellos, HerreraTV busca FFmpeg en el `PATH`. Para probar sin una cuenta real, añade `-WithFixture` (requiere FFmpeg), inicia `node scripts/live-player.mjs` y conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
+## Qué es
 
-## Primer uso
+HerreraTV se conecta a una cuenta **Xtream Codes**, a una **lista M3U** (URL o archivo) o a
+**addons de Stremio** y los convierte en una sola biblioteca de canales, películas y series que
+se reproducen con [libmpv](https://mpv.io/). Los favoritos, el historial, el progreso y las
+recomendaciones se calculan y se guardan en tu equipo. No se envía nada a un servidor de
+HerreraTV, porque no existe.
 
-1. En **Xtream Codes**, elige un nombre local e introduce el servidor con protocolo y puerto, el usuario y la contraseña de tu proveedor. Si tienes un enlace completo de lista, selecciona **URL M3U**. También puedes abrir un archivo M3U o M3U8 con canales HTTP o HTTPS.
-2. Pulsa **Conectar y guardar**. En **En directo**, elige una categoría, busca un canal y pulsa Intro. En **Ajustes → Mis fuentes** puedes activar varias listas y cuentas a la vez. Al iniciar se actualiza cada fuente activa que lleve 24 horas sin actualizarse.
-3. En **Películas** y **Series**, filtra por género, idioma, año, nota, calidad o estado y elige el orden. Pulsa una portada para abrir su ficha.
-4. En una serie, elige la temporada y pulsa un episodio. Al salir del reproductor vuelves a la ficha. Pulsa **Volver**, Esc o Alt + ← para recuperar la búsqueda y la posición en el catálogo.
+> [!IMPORTANT]
+> HerreraTV **no incluye listas, canales ni contenido**. Tendrás que aportar tus propias fuentes autorizadas.
 
-## Addons de Stremio
+## Funciones
 
-Desde **Ajustes → Añadir fuente → Addon de Stremio**, pega el enlace a `manifest.json`,
-pulsa **Revisar addon** y comprueba sus funciones antes de instalarlo. Puedes activar
-varios addons para combinar catálogos, fichas, reproducción y subtítulos.
+|  |  |
+|---|---|
+| [<img src="assets/channels.jpg" alt="En directo">](assets/channels.jpg) **En directo**, con grupos, banderas por país y lo que se emite ahora. | [<img src="assets/guide.jpg" alt="Guía de programación">](assets/guide.jpg) **Guía** desde hace tres horas hasta las próximas 36, con corrección manual de canales. |
+| [<img src="assets/movie.jpg" alt="Ficha de película">](assets/movie.jpg) **Fichas de películas** con valoración, reparto, idiomas, datos técnicos y otras versiones. | [<img src="assets/series.jpg" alt="Ficha de serie">](assets/series.jpg) **Fichas de series** con temporadas, episodios, reanudación y siguiente episodio. |
 
-Se importa la página inicial de hasta 24 catálogos compatibles por addon. También
-puedes instalar un proveedor que solo ofrezca streams. Al reproducir una película o
-un episodio, sus enlaces aparecen junto a las versiones de tus cuentas y listas.
-Si falta el ID de IMDb, busca el título en Cinemeta y confirma la coincidencia o
-escribe el ID (por ejemplo, `tt0944947`). La elección se guarda en el dispositivo.
-Puedes cambiarla y ajustar la temporada y el episodio antes de elegir fuente.
+**Fuentes**
 
-Los addons activos reciben el identificador de la película o episodio. La búsqueda
-por nombre envía el texto a Cinemeta. Elige un enlace HTTP(S) directo (incluidos
-los que resuelva tu addon con Debrid) o un torrent. El progreso se comparte con
-la versión IPTV. Los torrents se descargan en una carpeta temporal y exponen tu IP
-a otros participantes. La disponibilidad depende de los pares conectados. Usa
-fuentes de confianza y comprueba que tienes permiso para reproducir el contenido.
+- 📡 **Xtream Codes, M3U y M3U8**, que se actualizan solas cada 24 horas.
+- 🧩 **Addons de Stremio** para catálogos, fichas, enlaces directos (también Debrid), torrents y subtítulos.
+- 🔀 **Biblioteca conjunta**: el mismo canal, película o episodio de varias fuentes aparece una vez y comparte favoritos y progreso.
+- 🧹 **Nombres limpios**: se ocultan etiquetas como `VOD:` o `[1080p HEVC]`, pero se pueden seguir buscando.
 
-## Elegir fuente
+**Reproducción**
 
-Si hay más de una forma de reproducir un título, al pulsar **Reproducir** eliges entre
-todas. Junto a cada enlace verás su estado:
+- ▶️ **libmpv** con pistas de audio, subtítulos, saltos y decodificación por hardware.
+- 🛟 **Cambio automático de fuente** si una emisión en directo se corta o está a punto de hacerlo.
+- 🔎 **Selector de fuente** que comprueba cada enlace antes de reproducirlo.
+- 📊 **Estado de la emisión** con velocidad, reserva, bitrate, imágenes por segundo, imágenes perdidas y cortes.
+- 📺 **Enviar a la TV** de tu red como servidor multimedia DLNA.
 
-- **Disponible**, **Lento**, **No responde**, **Enlace caído**, **Acceso rechazado** o **No es un vídeo**. La aplicación pide el principio del archivo y cierra la conexión. Que responda no garantiza que el contenido sea el correcto.
-- **Semillas** en los torrents, según los datos del addon. No se comprueban.
-- **Sin comprobar** en los enlaces que prepara el propio addon, como los de Debrid, porque abrirlos puede añadirlos a tu cuenta. Pulsa **Comprobar enlaces** si quieres hacerlo.
+**Biblioteca y descubrimiento**
 
-Cada cuenta se comprueba de una en una para respetar su límite de conexiones. Si un
-enlace falla al reproducir, pulsa **Elegir otra fuente**. El que ha fallado queda marcado.
+- ⭐ Favoritos, listas personales, historial con borrado parcial, vistos y Continuar viendo.
+- 🧭 Filtros por género, idioma, año, nota, calidad y estado, con seis órdenes.
+- 💡 Recomendaciones calculadas en tu equipo a partir de lo que ves y guardas.
+- ⚽ Deportes en directo y próximos, sacados de tus guías de programación.
+- 👥 Perfiles locales, modo invitado y episodios sin spoilers hasta que los veas.
+- 🎬 Tráileres dentro de la ficha, que no cuentan en el historial.
 
-## Qué puedes hacer
+**Control**
 
-- **Nombres.** Se limpian prefijos como `VOD:` y etiquetas como `[1080p HEVC]`. El nombre original sigue disponible en la búsqueda y al elegir la versión.
-- **Biblioteca conjunta.** Cada canal, película, serie o episodio coincidente aparece una vez. Pulsa **S** en directo para cambiar de fuente. En películas y episodios se elige al reproducir. El progreso y los favoritos se comparten entre versiones. Al actualizar se mantiene activa la última cuenta seleccionada.
+- 📱 **Mando desde el móvil**, en el navegador de un móvil de la misma red y vinculado con un código QR. Desactivado por defecto.
+- ⌨️ Navegación completa con teclado, teclas multimedia y **mando de juegos**.
 
-- **[Canales](assets/channels.jpg).** Cada canal aparece una sola vez aunque la lista lo repita en varias calidades. Verás su país, el programa que se emite ahora, cuánto le queda y el siguiente. La guía se actualiza sola cada seis horas si tu proveedor la ofrece.
-- **[Guía](assets/guide.jpg).** Todos los canales por horas, desde hace tres horas hasta las próximas 36, con tu hora local. Pulsa Intro para ver el canal. Si un canal muestra los programas de otro, pulsa **Corregir guía** y elige el correcto. El cambio se conserva al actualizar las fuentes y puedes deshacerlo.
-- **Cambio automático de fuente.** Si una fuente se corta, se para o está a punto de quedarse sin datos, la reproducción sigue con otra. Pulsa S para elegirla tú o para desactivar el cambio.
-- **Estado de la emisión.** Pulsa I para ver la velocidad de descarga, la reserva, el bitrate, las imágenes perdidas, los códecs y los cortes. El icono de cobertura resume el estado.
-- **Fichas de [película](assets/movie.jpg) y [serie](assets/series.jpg).** Reúnen valoración, reparto, imágenes, datos técnicos, otras versiones, títulos parecidos y enlaces a IMDb y TMDB. El tráiler se ve sin salir de la ficha y no cuenta en el historial. Pulsa un nombre para buscar más títulos suyos.
-- **Mando desde el móvil.** Actívalo en Ajustes y escanea el código QR con un móvil de la misma red, sin instalar nada. Busca canales, películas o series, elige un episodio o una versión IPTV y controla la reproducción y el volumen. Puedes quitar el acceso cuando quieras, y al cerrar HerreraTV se apaga. La conexión no va cifrada, así que úsalo solo en una red de confianza.
-- **Idiomas con bandera.** Salen de los datos del proveedor o del nombre del título. **Comprobar idiomas** abre el archivo un momento y lee sus pistas reales de audio y subtítulos.
-- **Recomendaciones.** Se calculan en tu equipo a partir de lo que ves y guardas. No se envía nada.
-- **Historial.** Borra un título, un tipo de contenido o todo. También puedes quitar un título de Continuar viendo o marcarlo como visto.
+Consulta el [estado de las funciones](docs/FEATURES.md) para ver en qué punto está cada una.
 
-Las capturas usan el proveedor de prueba.
+## Primeros pasos
 
-![Reproductor con el estado de la emisión y las fuentes del canal](assets/player.jpg)
+### Instalar
+
+1. Descarga `HerreraTV_<versión>_x64-setup.exe` de la [última versión](https://github.com/HERRERA99/HerreraTV/releases/latest).
+2. Ábrelo. Se instala solo para tu usuario, sin permisos de administrador.
+
+> [!WARNING]
+> El instalador no lleva un certificado de firma de Windows, así que SmartScreen puede avisar
+> la primera vez. Comprueba que el archivo viene de este repositorio antes de pulsar
+> **Más información → Ejecutar de todas formas**.
+
+### Actualizaciones
+
+La aplicación se actualiza sola. Cada cambio del proyecto se publica como una versión firmada
+nueva. HerreraTV consulta GitHub al abrirse y cada seis horas, descarga la actualización cuando
+no estás reproduciendo nada y la instala al reiniciar o cerrar. Se conservan la biblioteca y los
+ajustes. En **Ajustes → Actualizaciones** puedes ver el estado o desactivarlo.
+[Cómo se verifican las actualizaciones](docs/adr/0009-updates.md).
+
+### Primer uso
+
+1. En **Xtream Codes**, elige un nombre local e introduce el servidor con protocolo y puerto, el
+   usuario y la contraseña de tu proveedor. Si tienes un enlace completo de lista, selecciona
+   **URL M3U**. También puedes abrir un archivo M3U o M3U8 con canales HTTP o HTTPS.
+2. Pulsa **Conectar y guardar**. En **En directo**, elige una categoría, busca un canal y pulsa
+   Intro. En **Ajustes → Mis fuentes** puedes activar varias listas y cuentas a la vez.
+3. En **Películas** y **Series**, filtra y ordena el catálogo y pulsa una portada para abrir su ficha.
+4. En una serie, elige la temporada y pulsa un episodio. Pulsa **Volver**, Esc o Alt + ← para
+   recuperar la búsqueda y la posición en el catálogo.
+
+### Addons de Stremio
+
+Desde **Ajustes → Añadir fuente → Addon de Stremio**, pega el enlace a `manifest.json`, pulsa
+**Revisar addon** y comprueba sus funciones antes de instalarlo. Se importa la página inicial de
+hasta 24 catálogos compatibles por addon. Al reproducir una película o un episodio, sus enlaces
+aparecen junto a las versiones de tus cuentas y listas.
+
+Si falta el ID de IMDb, busca el título en Cinemeta y confirma la coincidencia o escribe el ID
+(por ejemplo, `tt0944947`). La búsqueda envía el texto a Cinemeta y la elección se guarda en tu
+equipo.
+
+> [!CAUTION]
+> Los torrents se descargan en una carpeta temporal y **exponen tu IP a otros participantes**.
+> Usa addons de confianza y comprueba que tienes permiso para reproducir el contenido.
+
+### Elegir fuente
+
+Si hay más de una forma de reproducir un título, al pulsar **Reproducir** eliges entre todas.
+Junto a cada enlace verás su estado: **Disponible**, **Lento**, **No responde**, **Enlace caído**,
+**Acceso rechazado** o **No es un vídeo**. La aplicación pide el principio del archivo y cierra la
+conexión, de una en una por cuenta para respetar su límite. Que responda no garantiza que el
+contenido sea el correcto.
+
+- Los torrents muestran las **semillas** según el addon, sin comprobar.
+- Los enlaces que prepara el propio addon, como los de Debrid, se comprueban solo con
+  **Comprobar enlaces**, porque abrirlos puede añadirlos a tu cuenta.
+- Si un enlace falla al reproducir, **Elegir otra fuente** vuelve a la lista con ese enlace marcado.
+
+## Atajos de teclado
+
+<details>
+<summary><b>Reproductor</b></summary>
 
 | Tecla | Acción |
 |---|---|
-| Espacio o K | Pausar o continuar |
-| ← / → | Cambiar de canal o saltar diez segundos |
-| ↑ / ↓ o rueda del ratón | Ajustar volumen |
-| M | Silenciar o recuperar sonido |
-| F o doble clic | Alternar pantalla completa |
-| C | Audio y subtítulos |
-| I | Estado de la emisión |
-| S | Fuentes del canal |
-| G | Programación del canal |
-| N | Siguiente episodio o canal |
-| Retroceso | Volver al canal anterior |
-| Esc | Cerrar el panel, salir de pantalla completa o volver |
+| <kbd>Espacio</kbd> o <kbd>K</kbd> | Pausar o continuar |
+| <kbd>←</kbd> / <kbd>→</kbd> | Cambiar de canal o saltar diez segundos |
+| <kbd>↑</kbd> / <kbd>↓</kbd> o rueda del ratón | Ajustar volumen |
+| <kbd>M</kbd> | Silenciar o recuperar sonido |
+| <kbd>F</kbd> o doble clic | Alternar pantalla completa |
+| <kbd>C</kbd> | Audio y subtítulos |
+| <kbd>I</kbd> | Estado de la emisión |
+| <kbd>S</kbd> | Fuentes del canal |
+| <kbd>G</kbd> | Programación del canal |
+| <kbd>N</kbd> | Siguiente episodio o canal |
+| <kbd>Retroceso</kbd> | Volver al canal anterior |
+| <kbd>Esc</kbd> | Cerrar el panel, salir de pantalla completa o volver |
 
-En la **Guía**, usa ← / → para cambiar de programa, ↑ / ↓ para cambiar de canal, Re Pág y Av Pág para avanzar más rápido, Inicio para volver a ahora, Intro para ver el canal y C para corregir su guía.
+También funcionan las teclas multimedia del teclado.
 
-También funcionan las teclas multimedia del teclado. En las listas usa Tab para cambiar de columna, las flechas para moverte, Inicio y Fin para saltar a los extremos e Intro para elegir. En el resto de pantallas las flechas llevan al control más cercano, y un mando de juegos hace lo mismo con la cruceta o la palanca izquierda, A para aceptar y B para volver. Los datos se guardan en `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`. Windows protege las credenciales y las URL de reproducción. Los títulos, favoritos e historial se guardan en claro. Evita compartir la base de datos. Cada versión puede convertirla a un formato que las anteriores no pueden abrir, así que no se puede volver atrás.
+</details>
 
-Después de estabilizar escritorio, abordaremos Google TV y después Android móvil.
-La TV podrá configurarse desde el navegador del móvil o PC mediante un QR temporal,
-si el dispositivo permite una vinculación segura. El PC podrá apagarse al terminar.
+<details>
+<summary><b>Guía</b></summary>
 
-## Desarrollo en Windows 11 x64
+| Tecla | Acción |
+|---|---|
+| <kbd>←</kbd> / <kbd>→</kbd> | Programa anterior o siguiente |
+| <kbd>↑</kbd> / <kbd>↓</kbd> | Canal anterior o siguiente |
+| <kbd>Re Pág</kbd> / <kbd>Av Pág</kbd> | Avanzar más rápido |
+| <kbd>Inicio</kbd> | Volver a ahora |
+| <kbd>Intro</kbd> | Ver el canal |
+| <kbd>C</kbd> | Corregir la guía del canal |
 
-Desde la raíz, revisa [el script de preparación](scripts/setup.ps1) antes de ejecutarlo.
-Puede instalar herramientas que falten. Comprueba también las herramientas de C++ de Visual Studio y WebView2.
+</details>
+
+<details>
+<summary><b>Resto de pantallas</b></summary>
+
+- En las listas usa <kbd>Tab</kbd> para cambiar de columna, las flechas para moverte,
+  <kbd>Inicio</kbd> y <kbd>Fin</kbd> para saltar a los extremos e <kbd>Intro</kbd> para elegir.
+- En el resto de pantallas las flechas llevan al control más cercano.
+- Un mando de juegos hace lo mismo con la cruceta o la palanca izquierda, **A** para aceptar y **B** para volver.
+- <kbd>Esc</kbd> o <kbd>Alt</kbd> + <kbd>←</kbd> vuelve de una ficha al catálogo filtrado.
+
+</details>
+
+## Privacidad y datos
+
+- **Sin cuenta, publicidad ni telemetría.** HerreraTV solo se conecta a tus fuentes, a los
+  addons que instales, a Cinemeta cuando buscas en él, a YouTube cuando ves un tráiler y a
+  GitHub para buscar actualizaciones.
+- **Tu biblioteca se queda en tu equipo**, en
+  `%LOCALAPPDATA%\io.github.herrera99.herreratv\library.sqlite3`.
+- **Windows protege las credenciales y las URL de reproducción.** Los títulos, favoritos e
+  historial se guardan en claro, así que evita compartir la base de datos.
+- **No se puede volver atrás**: cada versión puede convertir la base de datos a un formato que
+  las anteriores no pueden abrir.
+- **El mando del móvil no va cifrado.** Úsalo solo en una red de confianza.
+
+<div align="center">
+
+<img src="assets/player.jpg" alt="Reproductor con el estado de la emisión y las fuentes del canal" width="900">
+
+<sub>Las capturas usan el proveedor de prueba.</sub>
+
+</div>
+
+## Plan de desarrollo
+
+Primero va Windows 11. Cuando el escritorio sea estable, llegará **Google TV** y después
+**Android móvil**. La TV podrá configurarse desde el navegador del móvil o del PC con un QR
+temporal, si el dispositivo permite una vinculación segura, y el PC podrá apagarse al terminar.
+
+Sigue el [plan de desarrollo](docs/ROADMAP.md), el [estado de las funciones](docs/FEATURES.md)
+y las [funciones previstas](docs/PLANNED-FEATURES.md).
+
+## Desarrollo
+
+### Tecnologías
+
+[Tauri 2](https://tauri.app/) · [React 19](https://react.dev/) · [Rust](https://www.rust-lang.org/) ·
+[libmpv](https://mpv.io/) · [SQLite](https://sqlite.org/) · [FFmpeg](https://ffmpeg.org/)
+
+Los [registros de decisiones de arquitectura](docs/adr/README.md) explican por qué.
+
+### Estructura del repositorio
+
+```text
+apps/desktop/          Aplicación Tauri: interfaz React (src/) y núcleo Rust (src-tauri/)
+crates/htv-core/       Modelo y almacenamiento: fuentes, analizadores, biblioteca, guía, búsqueda
+crates/htv-player/     Reproducción con libmpv, sondeo y cambio de fuente
+crates/htv-api/        Órdenes y consultas portables de la aplicación (API local)
+scripts/               Preparación, reproductor, proveedor de prueba y publicación
+docs/                  Especificación, diseño, plan, fichas de funciones y ADR
+```
+
+### Compilar desde el código
+
+Necesitas Windows 11 x64, Git, Rust, Node.js 24 o posterior, pnpm, las herramientas de C++ de
+Visual Studio y WebView2. Revisa antes [el script de preparación](scripts/setup.ps1): comprueba
+todo esto e instala lo que falte.
 
 ```powershell
+git clone https://github.com/HERRERA99/HerreraTV.git
+cd HerreraTV
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ./scripts/prepare-player.ps1
 pnpm dev
 ```
 
+`prepare-player.ps1` descarga libmpv y FFmpeg. Sin ellos, HerreraTV busca FFmpeg en el `PATH`.
 Si ya tienes el entorno preparado, instala las dependencias con `pnpm install --frozen-lockfile`.
-Usa `pnpm check` para las comprobaciones locales, `pnpm build:web` para la interfaz
-y `pnpm build` para el instalador de Windows.
 
-Las banderas son de [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) (MIT).
+| Orden | Qué hace |
+|---|---|
+| `pnpm dev` | Abre la aplicación con recarga en caliente |
+| `pnpm check` | Formato, lint, tipos y pruebas de TypeScript y Rust |
+| `pnpm build:web` | Compila la interfaz |
+| `pnpm build` | Genera el instalador de Windows con libmpv y FFmpeg |
 
-[Especificación](docs/SPECIFICATION.md) · [Diseño](docs/DESIGN.md) · [Arquitectura](docs/adr/README.md) · [Contribuir](CONTRIBUTING.md) · [Seguridad](SECURITY.md) · [GPL-3.0-or-later](LICENSE)
+### Probar sin una cuenta real
+
+```powershell
+./scripts/prepare-player.ps1 -WithFixture   # requiere FFmpeg
+node scripts/live-player.mjs
+```
+
+Después conecta por Xtream Codes a `http://127.0.0.1:18421` con usuario y contraseña `demo`.
+
+## Contribuir
+
+Las contribuciones son bienvenidas, en español o en inglés. Lee la [guía para
+contribuir](CONTRIBUTING.md) antes de abrir una pull request: cada función parte de una
+[ficha](docs/features/_TEMPLATE.md), los commits siguen
+[Conventional Commits](https://www.conventionalcommits.org/) y el proyecto sigue un
+[código de conducta](CODE_OF_CONDUCT.md).
+
+- 🐛 [Informar de un error](https://github.com/HERRERA99/HerreraTV/issues/new?template=bug_report.yml)
+- 💡 [Proponer una función](https://github.com/HERRERA99/HerreraTV/issues/new?template=feature_request.yml)
+- 🔒 Informa de vulnerabilidades en privado, como indica la [política de seguridad](SECURITY.md)
+
+No compartas nunca listas, URL ni credenciales de servicios de pago o piratas en issues, pull
+requests o datos de prueba.
+
+## Agradecimientos
+
+- [mpv](https://mpv.io/) para la reproducción y [FFmpeg](https://ffmpeg.org/) para enviar vídeo a la TV.
+- [Tauri](https://tauri.app/) para la aplicación de escritorio.
+- Banderas de [country-flag-icons](https://gitlab.com/catamphetamine/country-flag-icons) (MIT).
+
+## Licencia
+
+HerreraTV es software libre, publicado bajo la [Licencia Pública General de GNU v3.0 o
+posterior](LICENSE). Consulta [por qué esta licencia](docs/adr/0004-license-gpl3.md).
