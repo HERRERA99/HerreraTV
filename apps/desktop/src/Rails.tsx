@@ -330,6 +330,8 @@ interface BillboardProps extends Actions {
   items: Entry[];
   /** The provider can complete titles that came without artwork or synopsis. */
   remote: boolean;
+  /** Hidden behind a search, a title page or the player, so it asks for nothing. */
+  active: boolean;
   save: (item: Entry) => void;
   surprise?: (() => void) | undefined;
 }
@@ -338,6 +340,7 @@ export function Billboard({
   account,
   items,
   remote,
+  active,
   open,
   resume,
   save,
@@ -348,7 +351,9 @@ export function Billboard({
   const listed = items.find((e) => mediaKey(e) === selection) ?? items[0];
   const key = listed && mediaKey(listed);
   const pending =
-    remote && listed && !listed.enriched && !details.has(mediaKey(listed)) ? listed : null;
+    remote && active && listed && !listed.enriched && !details.has(mediaKey(listed))
+      ? listed
+      : null;
   useEffect(() => {
     if (!pending || (pending.kind !== 'movie' && pending.kind !== 'series')) return;
     let alive = true;

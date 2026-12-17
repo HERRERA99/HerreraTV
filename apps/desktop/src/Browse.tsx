@@ -475,6 +475,7 @@ export function Browse({
                 account={id}
                 items={overview.featured}
                 remote={remote}
+                active={active && !grid}
                 open={visit}
                 resume={resume}
                 save={(item) => {
